@@ -25,7 +25,7 @@ import {
   Ticket,
   Mail,
   Users,
-  ShieldCheck,
+  Activity,
   LogOut,
   ChevronLeft,
   Building2,
@@ -844,8 +844,8 @@ const groups: readonly NavGroup[] = [
       { to: "/accounts", label: "المستخدمون والأدوار", icon: Users, permissions: ["users.view"] },
       {
         to: "/audit",
-        label: "مركز التدقيق والنشاط",
-        icon: ShieldCheck,
+        label: "مركز المتابعة والنشاط",
+        icon: Activity,
         permissions: ["audit.view"],
       },
       // the general manager's own screen: never in public.access_pages, so nobody can be given it

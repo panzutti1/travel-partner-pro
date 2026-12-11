@@ -1,30 +1,63 @@
-// «مركز التدقيق والنشاط» (`/audit`, owner 2026-12-11): who did what, on which record, when, and what changed — in
-// business words. Reads `audit_log` (row security: `audit.view`) and names records through the reader's own access.
-// Read-only: there is no edit / delete of history anywhere on this page.
+// «مركز المتابعة والنشاط» (`/audit`, owner 2026-12-11; look = the owner's reference screenshot «Exact UI/UX
+// Implementation: Activity & Audit Center»): who did what, on which record, when, and what changed — in business
+// words. Reads `audit_feed` (row security: `audit.view`, cost keys stripped for non-cost readers) and names records
+// through the reader's own access. Read-only: there is no edit / delete of history anywhere on this page.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  Ban,
+  Banknote,
+  Building2,
+  Calculator,
+  CalendarClock,
   CalendarDays,
-  CheckCircle2,
+  Check,
+  CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Circle,
+  Copy,
+  Crown,
   ExternalLink,
+  Eye,
   FileSpreadsheet,
-  FilePlus2,
-  FilePen,
+  FileText,
+  Filter,
+  IdCard,
+  Info,
+  KeyRound,
+  LayoutGrid,
   Layers,
+  List,
   Loader2,
-  RotateCcw,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Rows3,
   Search,
+  Settings,
   ShieldAlert,
+  SquarePen,
+  Tag,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
+  TriangleAlert,
+  Undo2,
+  UserCog,
   UserRound,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -32,10 +65,17 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NoAccess } from "@/features/master-data/components";
 import { todayCairo } from "@/features/finance/model";
 import {
-  activeOn,
   emptyFilters,
   firstLogDay,
   loadActorStats,
@@ -48,6 +88,7 @@ import {
   type AuditFilters,
   type PeopleData,
   type Resolved,
+  type Scope,
 } from "./api";
 import {
   KINDS,
@@ -68,19 +109,53 @@ import {
   type RecordRef,
 } from "./model";
 
-const SIZES = [25, 50, 100];
-const KIND_TONE: Record<ActionKind, string> = {
-  create: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  update: "bg-sky-50 text-sky-700 ring-sky-200",
-  delete: "bg-rose-50 text-rose-700 ring-rose-200",
-  cancel: "bg-rose-50 text-rose-700 ring-rose-200",
-  reverse: "bg-orange-50 text-orange-700 ring-orange-200",
-  confirm: "bg-teal-50 text-teal-700 ring-teal-200",
-  approve: "bg-teal-50 text-teal-700 ring-teal-200",
-  reject: "bg-rose-50 text-rose-700 ring-rose-200",
-  permission: "bg-violet-50 text-violet-700 ring-violet-200",
-  financial: "bg-amber-50 text-amber-800 ring-amber-200",
-  other: "bg-muted text-muted-foreground ring-border",
+const SIZES = [10, 25, 50, 100];
+
+/** the operation badge of the reference: short word + icon + soft colour */
+const KIND_BADGE: Record<ActionKind, { ar: string; en: string; icon: LucideIcon; tone: string }> = {
+  create: { ar: "إنشاء", en: "Created", icon: Plus, tone: "bg-emerald-50 text-emerald-700" },
+  update: { ar: "تعديل", en: "Updated", icon: SquarePen, tone: "bg-blue-50 text-blue-700" },
+  delete: { ar: "حذف", en: "Deleted", icon: Trash2, tone: "bg-rose-50 text-rose-700" },
+  cancel: { ar: "إلغاء", en: "Cancelled", icon: Ban, tone: "bg-rose-50 text-rose-700" },
+  reverse: { ar: "عكس", en: "Reversed", icon: Undo2, tone: "bg-orange-50 text-orange-700" },
+  confirm: { ar: "اعتماد", en: "Confirmed", icon: CheckCheck, tone: "bg-teal-50 text-teal-700" },
+  approve: { ar: "موافقة", en: "Approved", icon: ThumbsUp, tone: "bg-teal-50 text-teal-700" },
+  reject: { ar: "رفض", en: "Rejected", icon: ThumbsDown, tone: "bg-rose-50 text-rose-700" },
+  permission: {
+    ar: "صلاحيات",
+    en: "Permissions",
+    icon: KeyRound,
+    tone: "bg-violet-50 text-violet-700",
+  },
+  financial: { ar: "مالية", en: "Financial", icon: Banknote, tone: "bg-amber-50 text-amber-800" },
+  other: { ar: "أخرى", en: "Other", icon: Circle, tone: "bg-muted text-muted-foreground" },
+};
+
+/** short module words for the table (the long ones stay in the filters) */
+const MODULE_SHORT: Record<ModuleKey, [string, string]> = {
+  bookings: ["الحجوزات", "Bookings"],
+  finance: ["الحسابات", "Finance"],
+  partners: ["العملاء والموردين", "Parties"],
+  hotels: ["الفنادق", "Hotels"],
+  pricing: ["الأسعار", "Prices"],
+  users: ["المستخدمين", "Users"],
+  settings: ["الإعدادات", "Settings"],
+  hr: ["الموارد البشرية", "HR"],
+  strategy: ["مكتب المدير", "GM office"],
+  other: ["أخرى", "Other"],
+};
+
+const MODULE_ICON: Record<ModuleKey, LucideIcon> = {
+  bookings: CalendarDays,
+  finance: Calculator,
+  partners: Users,
+  hotels: Building2,
+  pricing: Tag,
+  users: UserCog,
+  settings: Settings,
+  hr: IdCard,
+  strategy: Crown,
+  other: Layers,
 };
 
 function useDebounced<T>(v: T, ms = 350): T {
@@ -97,35 +172,47 @@ const roleWord = (code: string, lang: Lang, roles: Record<string, string> | unde
     ? code.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
     : (roles?.[code] ?? code);
 
-const fullTime = (iso: string, lang: Lang) =>
-  new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+const pad = (n: number) => String(n).padStart(2, "0");
+/** keep «R26-00032» on one line inside a sentence (non-breaking hyphen) */
+const keepRefs = (t: string) => t.replace(/([A-Za-z0-9])-(?=\d)/g, "$1\u2011");
+/** «12/11/2026 – 10:42 ص» in the reader's own time zone (Latin digits, like the reference) */
+const fullTime = (iso: string, lang: Lang) => {
+  const d = new Date(iso);
+  const h = d.getHours();
+  const h12 = h % 12 || 12;
+  const ampm = lang === "en" ? (h < 12 ? "AM" : "PM") : h < 12 ? "ص" : "م";
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} – ${pad(h12)}:${pad(d.getMinutes())} ${ampm}`;
+};
+const clock = (t: number, lang: Lang) => {
+  const d = new Date(t);
+  const h = d.getHours();
+  const ampm = lang === "en" ? (h < 12 ? "AM" : "PM") : h < 12 ? "ص" : "م";
+  return `${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${ampm}`;
+};
 
-type Preset = "today" | "7" | "30" | "custom";
+type Preset = "today" | "7" | "30" | "month" | "custom";
+const monthStart = (day: string) => `${day.slice(0, 8)}01`;
 
 export function AuditCenter() {
   const { allows } = useAuth();
   const { lang, tr } = useI18n();
+  const qc = useQueryClient();
   const can = allows("audit.view");
   const canSeeCost = allows("supplier_costs.view");
   const today = todayCairo();
 
   const [preset, setPreset] = useState<Preset>("7");
-  const [f, setF] = useState<AuditFilters>(() => emptyFilters(addDays(today, -6), today));
-  const [personText, setPersonText] = useState("");
-  const [recordText, setRecordText] = useState("");
-  const person = useDebounced(personText);
-  const record = useDebounced(recordText);
-  const filters = useMemo(() => ({ ...f, person, record }), [f, person, record]);
+  const [f, setF] = useState<AuditFilters>(() => ({
+    ...emptyFilters(addDays(today, -6), today),
+    scope: "",
+    q: "",
+  }));
+  const [text, setText] = useState("");
+  const q = useDebounced(text);
+  const filters = useMemo(() => ({ ...f, q }), [f, q]);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
+  const [view, setView] = useState<"table" | "list">("table");
   const [open, setOpen] = useState<{
     row?: AuditRow | undefined;
     actor?: string | null | undefined;
@@ -143,7 +230,7 @@ export function AuditCenter() {
   const firstQ = useQuery({
     queryKey: ["audit-center", "first"],
     queryFn: firstLogDay,
-    enabled: can,
+    enabled: can && peopleQ.isSuccess,
     staleTime: 60 * 60_000,
   });
 
@@ -174,18 +261,6 @@ export function AuditCenter() {
     queryFn: () => loadSummary(prev!.from, prev!.to, people),
     enabled: can && peopleQ.isSuccess && !!prev,
   });
-  const yesterday = addDays(today, -1);
-  const activeQ = useQuery({
-    queryKey: ["audit-center", "active", today],
-    queryFn: async () => ({
-      today: await activeOn(today),
-      yesterday:
-        firstQ.data && yesterday >= firstQ.data
-          ? await activeOn(yesterday)
-          : (null as number | null),
-    }),
-    enabled: can && firstQ.isSuccess,
-  });
 
   if (!can) return <NoAccess what={tr("سجل النشاط", "the activity log")} />;
 
@@ -194,12 +269,12 @@ export function AuditCenter() {
     if (p === "today") setF((x) => ({ ...x, from: today, to: today }));
     if (p === "7") setF((x) => ({ ...x, from: addDays(today, -6), to: today }));
     if (p === "30") setF((x) => ({ ...x, from: addDays(today, -29), to: today }));
+    if (p === "month") setF((x) => ({ ...x, from: monthStart(today), to: today }));
   };
   const reset = () => {
     setPreset("7");
-    setF(emptyFilters(addDays(today, -6), today));
-    setPersonText("");
-    setRecordText("");
+    setF({ ...emptyFilters(addDays(today, -6), today), scope: "", q: "" });
+    setText("");
   };
   const anyFilter =
     preset !== "7" ||
@@ -207,57 +282,98 @@ export function AuditCenter() {
     !!f.kind ||
     f.sensitive ||
     !!f.role ||
-    !!personText ||
-    !!recordText;
+    !!f.actor ||
+    !!f.scope ||
+    !!text;
+  const pick = (patch: Partial<AuditFilters>) =>
+    setF((x) => ({ ...x, kind: "", sensitive: false, scope: "" as Scope, ...patch }));
 
   const s = sumQ.data;
   const p = prevQ.data;
   const pages = Math.max(1, Math.ceil(total / size));
+  const updatedAt = Math.max(pageQ.dataUpdatedAt, sumQ.dataUpdatedAt);
+  const refreshing = pageQ.isFetching || sumQ.isFetching;
+  const card =
+    !f.kind && !f.sensitive && !f.scope
+      ? "total"
+      : f.sensitive
+        ? "alerts"
+        : f.kind === "update"
+          ? "updated"
+          : f.scope || "";
+  const chg = (k: "total" | "updated" | "docs" | "requests" | "sensitive" | "finance") =>
+    s && p ? delta(s[k], p[k]) : null;
+  const peopleList = Object.values(people).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const advancedOn = !!f.role || f.sensitive;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-5 pb-10">
+    <div
+      className="mx-auto w-full max-w-[1500px] space-y-4 pb-10"
+      dir={lang === "en" ? "ltr" : "rtl"}
+    >
       {/* header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {tr("مركز التدقيق والنشاط", "Audit & Activity Center")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {tr(
-              "مين عمل إيه، على أنهي سجل، وإمتى — وإيه اللي اتغيّر بالظبط.",
-              "Who did what, on which record and when — and exactly what changed.",
-            )}
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-1 text-primary" aria-hidden>
+            <Activity className="size-8" strokeWidth={2.25} />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {tr("مركز المتابعة والنشاط", "Activity & Audit Center")}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {tr(
+                "متابعة شاملة لكل ما يتم داخل النظام من عمليات وتعديلات.",
+                "A full view of every operation and change made in the system.",
+              )}
+            </p>
+          </div>
         </div>
-        <ExportButton filters={filters} data={peopleQ.data} lang={lang} canSeeCost={canSeeCost} />
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => qc.invalidateQueries({ queryKey: ["audit-center"] })}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:border-primary/40"
+            >
+              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+              {tr("تحديث البيانات", "Refresh data")}
+            </button>
+            <ExportButton
+              filters={filters}
+              data={peopleQ.data}
+              lang={lang}
+              canSeeCost={canSeeCost}
+            />
+          </div>
+          {updatedAt > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Info className="size-3.5" />
+              {tr("آخر تحديث: اليوم", "Last updated: today")} {clock(updatedAt, lang)}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* period */}
       <div className="flex flex-wrap items-center gap-2">
-        <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
+        <span className="me-1 text-sm font-semibold">{tr("الفترة:", "Period:")}</span>
         {(
           [
-            ["today", tr("النهارده", "Today")],
+            ["today", tr("اليوم", "Today")],
             ["7", tr("آخر 7 أيام", "Last 7 days")],
             ["30", tr("آخر 30 يوم", "Last 30 days")],
-            ["custom", tr("فترة مخصصة", "Custom")],
+            ["month", tr("هذا الشهر", "This month")],
           ] as const
         ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setPeriod(k)}
-            aria-pressed={preset === k}
-            className={cn(
-              "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-              preset === k
-                ? "border-primary bg-primary/10 text-primary"
-                : "bg-card text-muted-foreground hover:text-foreground",
-            )}
-          >
+          <Pill key={k} on={preset === k} onClick={() => setPeriod(k)}>
             {label}
-          </button>
+          </Pill>
         ))}
+        <Pill on={preset === "custom"} onClick={() => setPeriod("custom")}>
+          <CalendarDays className="size-4" />
+          {tr("نطاق مخصص", "Custom range")}
+        </Pill>
         {preset === "custom" && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <label className="flex items-center gap-1.5">
@@ -268,7 +384,7 @@ export function AuditCenter() {
                 min={firstQ.data ?? undefined}
                 max={f.to}
                 onChange={(e) => e.target.value && setF((x) => ({ ...x, from: e.target.value }))}
-                className="h-8 rounded-md border bg-card px-2"
+                className="h-9 rounded-lg border bg-card px-2"
               />
             </label>
             <label className="flex items-center gap-1.5">
@@ -279,224 +395,325 @@ export function AuditCenter() {
                 min={f.from}
                 max={today}
                 onChange={(e) => e.target.value && setF((x) => ({ ...x, to: e.target.value }))}
-                className="h-8 rounded-md border bg-card px-2"
+                className="h-9 rounded-lg border bg-card px-2"
               />
             </label>
           </div>
         )}
-        {firstQ.data && (
-          <span className="ms-auto text-xs text-muted-foreground">
-            {tr("السجل بيبدأ من", "Log starts on")}{" "}
-            {new Date(`${firstQ.data}T00:00:00Z`).toLocaleDateString(
-              lang === "en" ? "en-GB" : "ar-EG",
-              {
-                dateStyle: "medium",
-                timeZone: "UTC",
-              },
-            )}
-          </span>
-        )}
       </div>
 
-      {/* cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Card
-          icon={<Activity />}
-          label={tr("إجمالي العمليات", "Total activities")}
+      {/* six cards */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 min-[1440px]:grid-cols-6">
+        <Kpi
+          title={tr("إجمالي العمليات", "Total operations")}
+          note={tr("إجمالي الأنشطة المسجلة", "All recorded activity")}
+          icon={Activity}
+          tone="orange"
           value={s?.total}
-          change={s && p ? delta(s.total, p.total) : null}
+          change={chg("total")}
           noCompare={!prev}
-          active={!f.kind && !f.sensitive}
-          onClick={() => setF((x) => ({ ...x, kind: "", sensitive: false }))}
+          on={card === "total"}
+          onClick={() => pick({})}
         />
-        <Card
-          icon={<FilePlus2 />}
-          label={tr("سجلات اتعملت", "Created records")}
-          value={s?.created}
-          change={s && p ? delta(s.created, p.created) : null}
-          noCompare={!prev}
-          active={f.kind === "create"}
-          onClick={() => setF((x) => ({ ...x, kind: x.kind === "create" ? "" : "create" }))}
-        />
-        <Card
-          icon={<FilePen />}
-          label={tr("سجلات اتعدّلت", "Updated records")}
+        <Kpi
+          title={tr("سجلات معدلة", "Updated records")}
+          note={tr("سجلات تم تعديل بياناتها", "Records whose data changed")}
+          icon={CalendarClock}
+          tone="violet"
           value={s?.updated}
-          change={s && p ? delta(s.updated, p.updated) : null}
+          change={chg("updated")}
           noCompare={!prev}
-          active={f.kind === "update"}
-          onClick={() => setF((x) => ({ ...x, kind: x.kind === "update" ? "" : "update" }))}
+          on={card === "updated"}
+          onClick={() => pick(card === "updated" ? {} : { kind: "update" })}
         />
-        <Card
-          icon={<Trash2 />}
-          label={tr("سجلات اتحذفت", "Deleted records")}
-          value={s?.deleted}
-          change={s && p ? delta(s.deleted, p.deleted) : null}
+        <Kpi
+          title={tr("سندات أو فواتير", "Vouchers")}
+          note={tr("سندات تم إنشاؤها أو تعديلها", "Vouchers created or changed")}
+          icon={FileText}
+          tone="orange"
+          value={s?.docs}
+          change={chg("docs")}
           noCompare={!prev}
-          active={f.kind === "delete"}
-          onClick={() => setF((x) => ({ ...x, kind: x.kind === "delete" ? "" : "delete" }))}
+          on={card === "docs"}
+          onClick={() => pick(card === "docs" ? {} : { scope: "docs" })}
         />
-        <Card
-          icon={<Users />}
-          label={tr("موظفين نشطين النهارده", "Users active today")}
-          value={activeQ.data?.today}
-          change={
-            activeQ.data && activeQ.data.yesterday !== null
-              ? delta(activeQ.data.today, activeQ.data.yesterday)
-              : null
-          }
-          compareText={tr("عن امبارح", "vs yesterday")}
-          noCompare={activeQ.data?.yesterday === null}
+        <Kpi
+          title={tr("طلبات التعديل", "Edit requests")}
+          note={tr("طلبات موافقة على أسعار وتعديلات", "Price / amendment approvals")}
+          icon={Layers}
+          tone="blue"
+          value={s?.requests}
+          change={chg("requests")}
+          noCompare={!prev}
+          on={card === "requests"}
+          onClick={() => pick(card === "requests" ? {} : { scope: "requests" })}
         />
-        <Card
-          icon={<ShieldAlert />}
-          tone="warn"
-          label={tr("عمليات حساسة", "Sensitive actions")}
+        <Kpi
+          title={tr("مخالفات أو تنبيهات", "Alerts")}
+          note={tr("تتطلب مراجعة سريعة", "Need a quick review")}
+          icon={TriangleAlert}
+          tone="orange"
           value={s?.sensitive}
-          change={s && p ? delta(s.sensitive, p.sensitive) : null}
+          change={chg("sensitive")}
           noCompare={!prev}
-          active={f.sensitive}
-          onClick={() => setF((x) => ({ ...x, sensitive: !x.sensitive }))}
+          on={card === "alerts"}
+          onClick={() => pick(card === "alerts" ? {} : { sensitive: true })}
+        />
+        <Kpi
+          title={tr("عمليات محاسبية", "Accounting operations")}
+          note={tr("عمليات مالية وقيود محاسبية", "Money and accounting operations")}
+          icon={Users}
+          tone="violet"
+          value={s?.finance}
+          change={chg("finance")}
+          noCompare={!prev}
+          on={card === "finance"}
+          onClick={() => pick(card === "finance" ? {} : { scope: "finance" })}
         />
       </div>
 
       {/* filters */}
-      <div className="rounded-xl border bg-card p-3 shadow-sm">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr_1fr_auto]">
-          <TextBox
-            icon={<UserRound className="size-4" />}
-            value={personText}
-            onChange={setPersonText}
-            placeholder={tr("اسم الموظف", "Employee name")}
+      <div className="flex flex-col gap-2 rounded-2xl border bg-card p-3 shadow-sm lg:flex-row lg:items-center">
+        <label className="relative flex min-w-0 flex-1 items-center">
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={tr(
+              "ابحث باسم المستخدم، رقم العملية، أو وصف النشاط...",
+              "Search by user, reference or activity…",
+            )}
+            aria-label={tr("بحث", "Search")}
+            className="h-11 w-full rounded-xl border bg-card ps-4 pe-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           />
-          <TextBox
-            icon={<Search className="size-4" />}
-            value={recordText}
-            onChange={setRecordText}
-            placeholder={tr("رقم حجز، سند، كود أو اسم", "Booking, voucher, code or name")}
+          {text ? (
+            <button
+              type="button"
+              onClick={() => setText("")}
+              className="absolute end-3 text-muted-foreground hover:text-foreground"
+              aria-label={tr("مسح", "Clear")}
+            >
+              <X className="size-4" />
+            </button>
+          ) : (
+            <Search className="pointer-events-none absolute end-3.5 size-4 text-muted-foreground" />
+          )}
+        </label>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <IconSelect
+            icon={Circle}
+            label={tr("الحالة", "Status")}
+            value=""
+            onChange={() => undefined}
+            all={tr("كل الحالة", "All statuses")}
+            options={[["done", tr("تمت", "Done")]]}
+            disabledOption={tr("فشلت — لا تُسجَّل", "Failed — not logged")}
           />
-          <Select
-            label={tr("القسم", "Module")}
+          <IconSelect
+            icon={LayoutGrid}
+            label={tr("الوحدة", "Module")}
             value={f.module}
             onChange={(v) => setF((x) => ({ ...x, module: v as ModuleKey | "" }))}
+            all={tr("كل الوحدات", "All modules")}
             options={(Object.keys(MODULES) as ModuleKey[]).map((m) => [
               m,
               lang === "en" ? MODULES[m][1] : MODULES[m][0],
             ])}
           />
-          <Select
-            label={tr("نوع الإجراء", "Action type")}
+          <IconSelect
+            icon={Layers}
+            label={tr("نوع العملية", "Operation type")}
             value={f.kind}
             onChange={(v) => setF((x) => ({ ...x, kind: v as ActionKind | "" }))}
+            all={tr("كل العمليات", "All operations")}
             options={(Object.keys(KINDS) as ActionKind[]).map((k) => [
               k,
               lang === "en" ? KINDS[k][1] : KINDS[k][0],
             ])}
           />
-          <Select
-            label={tr("دور الموظف", "Employee role")}
-            value={f.role}
-            onChange={(v) => setF((x) => ({ ...x, role: v }))}
-            options={Object.entries(peopleQ.data?.roles ?? {})
-              .filter(([code]) => Object.values(people).some((x) => x.roles.includes(code)))
-              .map(([code]) => [code, roleWord(code, lang, peopleQ.data?.roles)])}
+          <IconSelect
+            icon={Users}
+            label={tr("المستخدم", "User")}
+            value={f.actor ?? ""}
+            onChange={(v) => setF((x) => ({ ...x, actor: v || undefined }))}
+            all={tr("المستخدمين", "Users")}
+            options={peopleList.map((x) => [x.id, x.name])}
           />
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={f.sensitive}
-              onClick={() => setF((x) => ({ ...x, sensitive: !x.sensitive }))}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium whitespace-nowrap",
-                f.sensitive
-                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "bg-card text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <ShieldAlert className="size-3.5" />
-              {tr("الحساسة بس", "Sensitive only")}
-            </button>
-            {anyFilter && (
+          <Popover>
+            <PopoverTrigger asChild>
               <button
                 type="button"
-                onClick={reset}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground"
+                className={cn(
+                  "col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 sm:col-span-1",
+                  advancedOn && "ring-2 ring-primary/30 ring-offset-2",
+                )}
               >
-                <RotateCcw className="size-3.5" />
-                {tr("مسح الفلاتر", "Reset filters")}
+                <Filter className="size-4" />
+                {tr("تصفية متقدمة", "Advanced filter")}
               </button>
-            )}
-          </div>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              className="w-72 space-y-3 rounded-xl p-4"
+              dir={lang === "en" ? "ltr" : "rtl"}
+            >
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">
+                  {tr("دور الموظف", "Employee role")}
+                </div>
+                <select
+                  value={f.role}
+                  onChange={(e) => setF((x) => ({ ...x, role: e.target.value }))}
+                  className="h-10 w-full rounded-lg border bg-card px-2 text-sm"
+                >
+                  <option value="">{tr("كل الأدوار", "All roles")}</option>
+                  {Object.entries(peopleQ.data?.roles ?? {})
+                    .filter(([code]) => Object.values(people).some((x) => x.roles.includes(code)))
+                    .map(([code]) => (
+                      <option key={code} value={code}>
+                        {roleWord(code, lang, peopleQ.data?.roles)}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                aria-pressed={f.sensitive}
+                onClick={() => setF((x) => ({ ...x, sensitive: !x.sensitive }))}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm",
+                  f.sensitive ? "border-amber-300 bg-amber-50 text-amber-900" : "hover:bg-muted/50",
+                )}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ShieldAlert className="size-4" />
+                  {tr("العمليات الحساسة بس", "Sensitive only")}
+                </span>
+                {f.sensitive && <Check className="size-4" />}
+              </button>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                {tr(
+                  "السجل بيحفظ العمليات اللي تمت بس — المحاولات اللي فشلت مش بتتسجل.",
+                  "Only completed operations are logged — failed attempts are not recorded.",
+                )}
+              </p>
+              {anyFilter && (
+                <button
+                  type="button"
+                  onClick={reset}
+                  className="w-full rounded-lg py-2 text-xs font-medium text-primary hover:bg-primary/5"
+                >
+                  {tr("مسح كل الفلاتر", "Reset all filters")}
+                </button>
+              )}
+            </PopoverContent>
+          </Popover>
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <CheckCircle2 className="size-3.5 text-emerald-600" />
-          {tr(
-            "السجل بيحفظ العمليات اللي تمت بنجاح بس — المحاولات اللي فشلت مش بتتسجل، فمفيش فلتر «فشل».",
-            "Only completed operations are logged — failed attempts are not recorded, so there is no “failed” filter.",
-          )}
-        </p>
       </div>
 
       {/* table */}
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b px-4 py-2.5 text-sm">
-          <span className="font-medium">
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <span className="text-base font-bold">
             {pageQ.isFetching && !pageQ.data ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
               <>
-                {total.toLocaleString("en-US")} {tr("عملية", "activities")}
+                {total.toLocaleString("en-US")} {tr("عملية مسجلة", "recorded operations")}
               </>
             )}
           </span>
-          {pageQ.isFetching && pageQ.data && (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" />
-          )}
+          <div className="hidden items-center gap-1 xl:flex">
+            <ViewBtn
+              on={view === "list"}
+              onClick={() => setView("list")}
+              label={tr("قائمة", "List")}
+            >
+              <List className="size-4" />
+            </ViewBtn>
+            <ViewBtn
+              on={view === "table"}
+              onClick={() => setView("table")}
+              label={tr("جدول", "Table")}
+            >
+              <Rows3 className="size-4" />
+            </ViewBtn>
+          </div>
         </div>
         {pageQ.isError ? (
-          <p className="p-8 text-center text-sm text-destructive">
+          <p className="p-10 text-center text-sm text-destructive">
             {tr("تعذر تحميل سجل النشاط.", "Couldn't load the activity log.")}
           </p>
         ) : rows.length === 0 && !pageQ.isFetching ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
+          <p className="p-12 text-center text-sm text-muted-foreground">
             {tr("مفيش عمليات بالفلاتر دي.", "No activity matches these filters.")}
           </p>
         ) : (
           <>
-            <table className="hidden w-full text-sm md:table">
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
-                <tr>
-                  {[
-                    tr("الموظف", "User"),
-                    tr("الإجراء", "Action"),
-                    tr("القسم", "Module"),
-                    tr("السجل", "Record"),
-                    tr("الوصف", "Description"),
-                    tr("التاريخ والوقت", "Date & time"),
-                    tr("الحالة", "Status"),
-                    "",
-                  ].map((h, i) => (
-                    <th key={i} className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((r) => (
-                  <Row
-                    key={r.id}
-                    r={r}
-                    rec={resolved.records[r.id]}
-                    data={peopleQ.data}
-                    lang={lang}
-                    onOpen={() => setOpen({ row: r })}
-                    onActor={() => setOpen({ actor: r.actor_id })}
-                  />
-                ))}
-              </tbody>
-            </table>
-            <ul className="divide-y md:hidden">
+            {view === "table" && (
+              <div className="hidden px-3 xl:block">
+                <table className="w-full table-fixed text-sm">
+                  <colgroup>
+                    <col className="w-[15%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[10%]" />
+                    <col />
+                    <col className="w-[14%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[132px]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="text-xs text-muted-foreground">
+                      {[
+                        tr("المستخدم", "User"),
+                        tr("نوع العملية", "Operation"),
+                        tr("الوحدة", "Module"),
+                        tr("المرجع", "Reference"),
+                        tr("الوصف", "Description"),
+                        tr("التاريخ والوقت", "Date & time"),
+                        tr("الحالة", "Status"),
+                        tr("إجراءات", "Actions"),
+                      ].map((h, i, all) => (
+                        <th
+                          key={i}
+                          className={cn(
+                            "bg-primary/[0.07] px-3 py-3 text-start font-semibold",
+                            i === 0 && "rounded-s-xl",
+                            i === all.length - 1 && "rounded-e-xl",
+                          )}
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <Row
+                        key={r.id}
+                        r={r}
+                        zebra={i % 2 === 1}
+                        rec={resolved.records[r.id]}
+                        data={peopleQ.data}
+                        lang={lang}
+                        onOpen={() => setOpen({ row: r })}
+                        onActor={() => setOpen({ actor: r.actor_id })}
+                        onFilterActor={() =>
+                          r.actor_id && setF((x) => ({ ...x, actor: r.actor_id! }))
+                        }
+                        onFilterRef={(ref) => setText(ref)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <ul
+              className={cn(
+                "grid gap-2 px-3 pb-1",
+                view === "table" ? "md:grid-cols-2 xl:hidden" : "md:grid-cols-2 2xl:grid-cols-3",
+              )}
+            >
               {rows.map((r) => (
                 <MobileRow
                   key={r.id}
@@ -511,13 +728,22 @@ export function AuditCenter() {
           </>
         )}
         {/* pages */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground">
-          <label className="flex items-center gap-1.5">
-            {tr("في الصفحة", "Per page")}
+        <div className="mt-2 flex flex-col items-center gap-3 border-t px-4 py-3 text-sm md:flex-row md:justify-between">
+          <span className="text-muted-foreground">
+            {total === 0
+              ? tr("مفيش نتائج", "No results")
+              : tr(
+                  `عرض من ${page * size + 1} إلى ${Math.min(total, (page + 1) * size)} من إجمالي ${total.toLocaleString("en-US")} عملية`,
+                  `Showing ${page * size + 1}–${Math.min(total, (page + 1) * size)} of ${total.toLocaleString("en-US")}`,
+                )}
+          </span>
+          <Pager page={page} pages={pages} onPage={setPage} lang={lang} />
+          <label className="flex items-center gap-2 text-muted-foreground">
+            {tr("عدد النتائج في الصفحة", "Rows per page")}
             <select
               value={size}
               onChange={(e) => setSize(Number(e.target.value))}
-              className="h-7 rounded-md border bg-card px-1.5"
+              className="h-9 rounded-lg border bg-card px-2 font-medium text-foreground"
             >
               {SIZES.map((n) => (
                 <option key={n} value={n}>
@@ -526,27 +752,6 @@ export function AuditCenter() {
               ))}
             </select>
           </label>
-          <div className="flex items-center gap-1">
-            <PageBtn disabled={page === 0} onClick={() => setPage((x) => x - 1)}>
-              {lang === "en" ? (
-                <ChevronLeft className="size-4" />
-              ) : (
-                <ChevronRight className="size-4" />
-              )}
-              {tr("السابق", "Previous")}
-            </PageBtn>
-            <span className="px-2 tabular-nums">
-              {page + 1} / {pages}
-            </span>
-            <PageBtn disabled={page + 1 >= pages} onClick={() => setPage((x) => x + 1)}>
-              {tr("التالي", "Next")}
-              {lang === "en" ? (
-                <ChevronRight className="size-4" />
-              ) : (
-                <ChevronLeft className="size-4" />
-              )}
-            </PageBtn>
-          </div>
         </div>
       </div>
 
@@ -589,175 +794,286 @@ export function AuditCenter() {
 
 /* ───────────── pieces ───────────── */
 
-function Card({
-  icon,
-  label,
-  value,
-  change,
-  noCompare,
-  compareText,
-  active,
-  onClick,
-  tone,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | undefined;
-  change: number | null;
-  noCompare?: boolean;
-  compareText?: string;
-  active?: boolean;
-  onClick?: () => void;
-  tone?: "warn";
-}) {
-  const { tr } = useI18n();
-  const Tag = onClick ? "button" : "div";
-  return (
-    <Tag
-      type={onClick ? "button" : undefined}
-      onClick={onClick}
-      aria-pressed={onClick ? !!active : undefined}
-      className={cn(
-        "flex flex-col gap-2 rounded-xl border bg-card p-3.5 text-start shadow-sm transition-colors",
-        onClick && "hover:border-primary/40",
-        active && "border-primary/60 ring-1 ring-primary/30",
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            "inline-flex size-8 items-center justify-center rounded-lg [&>svg]:size-4",
-            tone === "warn" ? "bg-amber-50 text-amber-700" : "bg-primary/10 text-primary",
-          )}
-        >
-          {icon}
-        </span>
-        <span className="text-xs leading-tight text-muted-foreground">{label}</span>
-      </div>
-      <div className="text-2xl font-semibold tabular-nums">
-        {value === undefined ? (
-          <span className="text-muted-foreground">…</span>
-        ) : (
-          value.toLocaleString("en-US")
-        )}
-      </div>
-      <div className="text-[11px] text-muted-foreground">
-        {change !== null ? (
-          <span className={cn(change > 0 ? "text-emerald-700" : change < 0 ? "text-rose-700" : "")}>
-            {change > 0 ? "+" : ""}
-            {change}% {compareText ?? tr("عن الفترة اللي قبلها", "vs previous period")}
-          </span>
-        ) : noCompare ? (
-          tr("مفيش بيانات قبلها للمقارنة", "No earlier data to compare")
-        ) : (
-          " "
-        )}
-      </div>
-    </Tag>
-  );
-}
-
-function TextBox({
-  icon,
-  value,
-  onChange,
-  placeholder,
-}: {
-  icon: ReactNode;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-}) {
-  return (
-    <label className="relative flex items-center">
-      <span className="pointer-events-none absolute start-2.5 text-muted-foreground">{icon}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className="h-9 w-full rounded-md border bg-card ps-8 pe-7 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          className="absolute end-2 text-muted-foreground hover:text-foreground"
-          aria-label="clear"
-        >
-          <X className="size-3.5" />
-        </button>
-      )}
-    </label>
-  );
-}
-
-function Select({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: Array<[string, string]>;
-}) {
-  const { tr } = useI18n();
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn(
-        "h-9 w-full rounded-md border bg-card px-2 text-sm",
-        !value && "text-muted-foreground",
-      )}
-    >
-      <option value="">
-        {label}: {tr("الكل", "All")}
-      </option>
-      {options.map(([v, l]) => (
-        <option key={v} value={v}>
-          {l}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-function PageBtn({
-  disabled,
+function Pill({
+  on,
   onClick,
   children,
 }: {
-  disabled: boolean;
+  on: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-8 items-center gap-1 rounded-md border bg-card px-2.5 disabled:opacity-40"
+      aria-pressed={on}
+      className={cn(
+        "inline-flex h-10 items-center gap-2 rounded-full border px-5 text-sm font-medium transition-colors",
+        on
+          ? "border-primary bg-primary text-primary-foreground shadow-sm"
+          : "bg-card text-foreground hover:border-primary/40",
+      )}
     >
       {children}
     </button>
   );
 }
 
+const TONES = {
+  orange: "bg-primary/10 text-primary",
+  violet: "bg-violet-100 text-violet-600",
+  blue: "bg-blue-100 text-blue-600",
+} as const;
+
+function Kpi({
+  title,
+  note,
+  icon: Icon,
+  tone,
+  value,
+  change,
+  noCompare,
+  on,
+  onClick,
+}: {
+  title: string;
+  note: string;
+  icon: LucideIcon;
+  tone: keyof typeof TONES;
+  value: number | undefined;
+  change: number | null;
+  noCompare: boolean;
+  on: boolean;
+  onClick: () => void;
+}) {
+  const { tr } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={cn(
+        "flex min-h-[132px] flex-col justify-between gap-2 rounded-2xl border bg-card p-4 text-start shadow-sm transition-colors",
+        on
+          ? "border-primary/70 bg-primary/[0.04] ring-1 ring-primary/20"
+          : "hover:border-primary/40",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-sm leading-snug font-bold">{title}</div>
+          <div className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
+            {value === undefined ? (
+              <span className="text-muted-foreground">…</span>
+            ) : (
+              value.toLocaleString("en-US")
+            )}
+          </div>
+        </div>
+        <span
+          className={cn(
+            "inline-flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-12",
+            TONES[tone],
+          )}
+        >
+          <Icon className="size-5 sm:size-6" />
+        </span>
+      </div>
+      <div className="flex items-end justify-between gap-2">
+        <span className="text-xs leading-snug text-muted-foreground">{note}</span>
+        {change !== null ? (
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums",
+              change >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
+            )}
+            dir="ltr"
+          >
+            {change >= 0 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />}
+            {change > 0 ? "+" : ""}
+            {change}%
+          </span>
+        ) : (
+          <span
+            title={
+              noCompare
+                ? tr("مفيش بيانات قبل الفترة دي للمقارنة", "No earlier data to compare")
+                : tr("مفيش مقارنة", "No comparison")
+            }
+            className="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+          >
+            —
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+function IconSelect({
+  icon: Icon,
+  label,
+  value,
+  onChange,
+  all,
+  options,
+  disabledOption,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  all: string;
+  options: Array<[string, string]>;
+  disabledOption?: string;
+}) {
+  return (
+    <label className="relative flex items-center">
+      <Icon className="pointer-events-none absolute start-3 size-4 text-muted-foreground" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          "h-11 w-full min-w-0 appearance-none rounded-xl border bg-card ps-9 pe-8 text-sm font-medium sm:w-auto sm:min-w-[9.5rem]",
+          value && "border-primary/50 text-primary",
+        )}
+      >
+        <option value="">{all}</option>
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+        {disabledOption && <option disabled>{disabledOption}</option>}
+      </select>
+      <ChevronDown className="pointer-events-none absolute end-3 size-4 text-muted-foreground" />
+    </label>
+  );
+}
+
+function ViewBtn({
+  on,
+  onClick,
+  label,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex size-9 items-center justify-center rounded-lg border transition-colors",
+        on
+          ? "border-primary/40 bg-primary/10 text-primary"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Pager({
+  page,
+  pages,
+  onPage,
+  lang,
+}: {
+  page: number;
+  pages: number;
+  onPage: (p: number) => void;
+  lang: Lang;
+}) {
+  const rtl = lang !== "en";
+  const First = rtl ? ChevronsRight : ChevronsLeft;
+  const Prev = rtl ? ChevronRight : ChevronLeft;
+  const Next = rtl ? ChevronLeft : ChevronRight;
+  const Last = rtl ? ChevronsLeft : ChevronsRight;
+  const start = Math.max(0, Math.min(page - 1, pages - 4));
+  const nums = Array.from({ length: Math.min(4, pages) }, (_, i) => start + i);
+  const btn =
+    "inline-flex size-9 items-center justify-center rounded-lg border bg-card text-sm disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-1.5" dir={rtl ? "rtl" : "ltr"}>
+      <button
+        type="button"
+        className={btn}
+        disabled={page === 0}
+        onClick={() => onPage(0)}
+        aria-label="first"
+      >
+        <First className="size-4" />
+      </button>
+      <button
+        type="button"
+        className={btn}
+        disabled={page === 0}
+        onClick={() => onPage(page - 1)}
+        aria-label="previous"
+      >
+        <Prev className="size-4" />
+      </button>
+      {nums.map((n) => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onPage(n)}
+          aria-current={n === page ? "page" : undefined}
+          className={cn(
+            btn,
+            "font-semibold tabular-nums",
+            n === page && "border-primary bg-primary text-primary-foreground",
+          )}
+        >
+          {n + 1}
+        </button>
+      ))}
+      <button
+        type="button"
+        className={btn}
+        disabled={page + 1 >= pages}
+        onClick={() => onPage(page + 1)}
+        aria-label="next"
+      >
+        <Next className="size-4" />
+      </button>
+      <button
+        type="button"
+        className={btn}
+        disabled={page + 1 >= pages}
+        onClick={() => onPage(pages - 1)}
+        aria-label="last"
+      >
+        <Last className="size-4" />
+      </button>
+    </div>
+  );
+}
+
 function KindBadge({ r, lang }: { r: AuditRow; lang: Lang }) {
   const c = classify(r, lang);
+  const b = KIND_BADGE[c.kind];
+  const Icon = b.icon;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <span
         className={cn(
-          "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-nowrap",
-          KIND_TONE[c.kind],
+          "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap",
+          b.tone,
         )}
       >
-        {lang === "en" ? KINDS[c.kind][1] : KINDS[c.kind][0]}
+        <Icon className="size-3.5" />
+        {lang === "en" ? b.en : b.ar}
       </span>
       {c.sensitive && <SensitiveMark lang={lang} />}
     </span>
@@ -768,10 +1084,10 @@ function SensitiveMark({ lang }: { lang: Lang }) {
   return (
     <span
       title={lang === "en" ? "Sensitive action" : "عملية حساسة"}
-      className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200"
+      aria-label={lang === "en" ? "Sensitive action" : "عملية حساسة"}
+      className="inline-flex size-5 items-center justify-center rounded-full bg-amber-50 text-amber-700"
     >
       <ShieldAlert className="size-3" />
-      {lang === "en" ? "Sensitive" : "حساسة"}
     </span>
   );
 }
@@ -791,10 +1107,10 @@ function Who({
   const name = actorName(id, data?.people ?? {}, lang);
   const role = p?.roles.map((r) => roleWord(r, lang, data?.roles))[0];
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <PersonAvatar name={name} path={p?.avatar} size={small ? 26 : 32} />
+    <span className="flex min-w-0 items-center gap-2.5">
+      <PersonAvatar name={name} path={p?.avatar} size={small ? 30 : 36} />
       <span className="min-w-0">
-        <span className="block truncate font-medium">
+        <span className="block truncate text-sm font-semibold">
           <bdi>{name}</bdi>
         </span>
         {role && <span className="block truncate text-[11px] text-muted-foreground">{role}</span>}
@@ -803,43 +1119,74 @@ function Who({
   );
 }
 
-function RecordCell({ rec, lang }: { rec: RecordRef | undefined; lang: Lang }) {
-  if (!rec) return <span className="text-muted-foreground">…</span>;
+function ModuleCell({ r, lang }: { r: AuditRow; lang: Lang }) {
+  const m = moduleOf(r.entity);
+  const Icon = MODULE_ICON[m];
   return (
-    <span className="block min-w-0">
-      <span className="block truncate font-medium">
-        {rec.label ? (
-          <bdi>{rec.label}</bdi>
-        ) : (
-          <span className="text-muted-foreground">{rec.noun}</span>
-        )}
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Icon className="size-4" />
       </span>
-      <span className="block truncate text-[11px] text-muted-foreground">
-        <bdi>{rec.label ? (rec.sub ?? rec.noun) : lang === "en" ? "not named" : "بدون اسم"}</bdi>
+      <span className="truncate text-sm" title={lang === "en" ? MODULES[m][1] : MODULES[m][0]}>
+        {lang === "en" ? MODULE_SHORT[m][1] : MODULE_SHORT[m][0]}
       </span>
+    </span>
+  );
+}
+
+function RefBadge({ rec }: { rec: RecordRef | undefined }) {
+  if (!rec) return <span className="text-muted-foreground">…</span>;
+  if (!rec.label) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <span
+      title={rec.sub ?? rec.noun}
+      className="inline-block max-w-full truncate rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold tracking-wide text-indigo-700"
+    >
+      <bdi>{rec.label}</bdi>
+    </span>
+  );
+}
+
+function Done({ lang }: { lang: Lang }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">
+      <Check className="size-3.5" />
+      {lang === "en" ? "Done" : "تمت"}
     </span>
   );
 }
 
 function Row({
   r,
+  zebra,
   rec,
   data,
   lang,
   onOpen,
   onActor,
+  onFilterActor,
+  onFilterRef,
 }: {
   r: AuditRow;
+  zebra: boolean;
   rec: RecordRef | undefined;
   data: PeopleData | undefined;
   lang: Lang;
   onOpen: () => void;
   onActor: () => void;
+  onFilterActor: () => void;
+  onFilterRef: (ref: string) => void;
 }) {
-  const m = moduleOf(r.entity);
+  const en = lang === "en";
   return (
-    <tr className="cursor-pointer align-middle hover:bg-muted/40" onClick={onOpen}>
-      <td className="max-w-[180px] px-3 py-2.5">
+    <tr
+      className={cn(
+        "cursor-pointer align-middle transition-colors hover:bg-primary/[0.04]",
+        zebra && "bg-muted/40",
+      )}
+      onClick={onOpen}
+    >
+      <td className="rounded-s-xl px-3 py-2.5">
         <button
           type="button"
           onClick={(e) => {
@@ -854,34 +1201,92 @@ function Row({
       <td className="px-3 py-2.5">
         <KindBadge r={r} lang={lang} />
       </td>
-      <td className="px-3 py-2.5 text-xs whitespace-nowrap text-muted-foreground">
-        {lang === "en" ? MODULES[m][1] : MODULES[m][0]}
+      <td className="overflow-hidden px-3 py-2.5">
+        <ModuleCell r={r} lang={lang} />
       </td>
-      <td className="max-w-[180px] px-3 py-2.5">
-        <RecordCell rec={rec} lang={lang} />
+      <td className="overflow-hidden px-3 py-2.5">
+        <RefBadge rec={rec} />
       </td>
-      <td className="max-w-[320px] px-3 py-2.5">
-        <span className="line-clamp-2 text-[13px]">
-          <bdi>{describe(r, rec ?? null, lang)}</bdi>
+      <td className="px-3 py-2.5">
+        <span className="line-clamp-2 text-sm">
+          <bdi>{keepRefs(describe(r, rec ?? null, lang))}</bdi>
         </span>
       </td>
-      <td className="px-3 py-2.5 text-xs whitespace-nowrap tabular-nums text-muted-foreground">
-        {fullTime(r.created_at, lang)}
+      <td className="px-3 py-2.5">
+        <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          <CalendarDays className="size-3.5 shrink-0" />
+          <bdi>{fullTime(r.created_at, lang)}</bdi>
+        </span>
       </td>
       <td className="px-3 py-2.5">
         <Done lang={lang} />
       </td>
-      <td className="px-3 py-2.5">
-        <button
-          type="button"
-          className="rounded-md border px-2.5 py-1 text-xs font-medium hover:border-primary/50 hover:text-primary"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen();
-          }}
-        >
-          {lang === "en" ? "Details" : "التفاصيل"}
-        </button>
+      <td className="rounded-e-xl px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-semibold hover:border-primary/50 hover:text-primary"
+          >
+            <Eye className="size-3.5" />
+            {en ? "Details" : "التفاصيل"}
+          </button>
+          <DropdownMenu dir={en ? "ltr" : "rtl"}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={en ? "More" : "المزيد"}
+                className="inline-flex size-8 items-center justify-center rounded-lg border bg-card hover:border-primary/50"
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem onClick={onOpen}>
+                <Eye className="size-4" />
+                {en ? "Details" : "التفاصيل"}
+              </DropdownMenuItem>
+              {rec?.link && (
+                <DropdownMenuItem asChild>
+                  <Link to={rec.link.to as never} search={rec.link.search as never}>
+                    <ExternalLink className="size-4" />
+                    {en ? "Open the record" : "افتح السجل"}
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {rec?.label && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(rec.label);
+                    toast.success(en ? "Copied" : "اتنسخ");
+                  }}
+                >
+                  <Copy className="size-4" />
+                  {en ? "Copy reference" : "انسخ المرجع"}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              {r.actor_id && (
+                <DropdownMenuItem onClick={onActor}>
+                  <UserRound className="size-4" />
+                  {en ? "Employee activity" : "نشاط الموظف"}
+                </DropdownMenuItem>
+              )}
+              {r.actor_id && (
+                <DropdownMenuItem onClick={onFilterActor}>
+                  <Filter className="size-4" />
+                  {en ? "Only this employee" : "عمليات الموظف ده بس"}
+                </DropdownMenuItem>
+              )}
+              {rec?.label && (
+                <DropdownMenuItem onClick={() => onFilterRef(rec.label)}>
+                  <Search className="size-4" />
+                  {en ? "Everything on this reference" : "كل اللي حصل على المرجع ده"}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </td>
     </tr>
   );
@@ -902,31 +1307,31 @@ function MobileRow({
 }) {
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex w-full flex-col gap-2 p-3 text-start">
-        <div className="flex items-start justify-between gap-2">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full flex-col gap-2.5 rounded-xl border bg-card p-3 text-start transition-colors hover:border-primary/40"
+      >
+        <div className="flex w-full items-start justify-between gap-2">
           <Who id={r.actor_id} data={data} lang={lang} small />
           <KindBadge r={r} lang={lang} />
         </div>
-        <span className="text-[13px]">
-          <bdi>{describe(r, rec ?? null, lang)}</bdi>
+        <span className="text-sm">
+          <bdi>{keepRefs(describe(r, rec ?? null, lang))}</bdi>
         </span>
-        <span className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>
-            {lang === "en" ? MODULES[moduleOf(r.entity)][1] : MODULES[moduleOf(r.entity)][0]}
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <ModuleCell r={r} lang={lang} />
+          <RefBadge rec={rec} />
+        </div>
+        <div className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <CalendarDays className="size-3.5" />
+            <bdi>{fullTime(r.created_at, lang)}</bdi>
           </span>
-          <span className="tabular-nums">{fullTime(r.created_at, lang)}</span>
-        </span>
+          <Done lang={lang} />
+        </div>
       </button>
     </li>
-  );
-}
-
-function Done({ lang }: { lang: Lang }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-      <CheckCircle2 className="size-3.5" />
-      {lang === "en" ? "Done" : "تمت"}
-    </span>
   );
 }
 
@@ -1015,7 +1420,7 @@ function Details({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <SheetTitle className="text-base leading-snug">
-              <bdi>{describe(r, rec ?? null, lang)}</bdi>
+              <bdi>{keepRefs(describe(r, rec ?? null, lang))}</bdi>
             </SheetTitle>
             <SheetDescription className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <KindBadge r={r} lang={lang} />
@@ -1377,7 +1782,7 @@ function Profile({
                       className="w-full text-start hover:underline"
                     >
                       <span className="block text-[13px]">
-                        <bdi>{describe(r, rec ?? null, lang)}</bdi>
+                        <bdi>{keepRefs(describe(r, rec ?? null, lang))}</bdi>
                       </span>
                       <span className="text-[11px] text-muted-foreground tabular-nums">
                         {fullTime(r.created_at, lang)}
@@ -1478,14 +1883,14 @@ function ExportButton({
       type="button"
       onClick={run}
       disabled={busy || !data}
-      className="inline-flex h-9 items-center gap-2 rounded-md border bg-card px-3 text-sm font-medium shadow-sm hover:border-primary/40 disabled:opacity-50"
+      className="inline-flex h-10 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:border-primary/40 disabled:opacity-50"
     >
       {busy ? (
         <Loader2 className="size-4 animate-spin" />
       ) : (
         <FileSpreadsheet className="size-4 text-emerald-700" />
       )}
-      {tr("تصدير Excel", "Export to Excel")}
+      {tr("تصدير إلى Excel", "Export to Excel")}
     </button>
   );
 }

@@ -3,10 +3,14 @@
 // same way — a record the reader may not open stays unnamed and gets no link. Nothing is written here.
 import { supabase } from "@/integrations/supabase/client";
 import {
+  DOCS_OR,
   ENTITIES,
+  REQUESTS_OR,
   actorName,
   cairoDayRange,
+  entitiesMatching,
   entitiesOf,
+  financeOr,
   fold,
   kindOr,
   nounOf,
@@ -74,8 +78,15 @@ export type AuditFilters = {
   person: string; // employee name typed
   role: string; // role code
   record: string; // record name / reference typed
-  actor?: string; // one employee (profile)
+  actor?: string | undefined; // one employee (profile)
+  /** one box: employee name OR record / reference OR what was done (record word / module) */
+  q?: string | undefined;
+  /** a card of the page: vouchers · edit requests · accounting operations */
+  scope?: Scope | undefined;
 };
+export type Scope = "" | "docs" | "requests" | "finance";
+export const scopeOr = (s: Scope): string | null =>
+  s === "docs" ? DOCS_OR : s === "requests" ? REQUESTS_OR : s === "finance" ? financeOr() : null;
 
 export const emptyFilters = (from: string, to: string): AuditFilters => ({
   from,
@@ -209,6 +220,25 @@ async function applyFilters(
   if (f.module === "other") x = x.not("entity", "in", `(${Object.keys(ENTITIES).join(",")})`);
   if (f.kind) x = x.or(kindOr(f.kind));
   if (f.sensitive) x = x.or(sensitiveOr());
+  const sc = scopeOr(f.scope ?? "");
+  if (sc) x = x.or(sc);
+  if (f.q?.trim()) {
+    const s = clean(f.q);
+    const want = fold(f.q);
+    const who = Object.values(people)
+      .filter((p) => fold(p.name).includes(want))
+      .map((p) => p.id);
+    const found = await recordIds(f.q);
+    const tables = entitiesMatching(f.q);
+    const parts = ["key", "name", "code", "ref"].map((k) => `details->>${k}.ilike.*${s}*`);
+    if (who.length) parts.push(`actor_id.in.(${who.join(",")})`);
+    if (tables.length) parts.push(`entity.in.(${tables.join(",")})`);
+    if (found.ids.length) parts.push(`entity_id.in.(${found.ids.join(",")})`);
+    if (found.res.length)
+      parts.push(`details->parent->>reservation_id.in.(${found.res.join(",")})`);
+    if (found.party.length) parts.push(`details->parent->>party_id.in.(${found.party.join(",")})`);
+    x = x.or(parts.join(","));
+  }
   // employee: by name, by role, or one person
   let actors: string[] | null = null;
   if (f.person.trim()) {
@@ -294,6 +324,10 @@ export type Summary = {
   updated: number;
   deleted: number;
   sensitive: number;
+  /** the reference page's cards */
+  docs: number;
+  requests: number;
+  finance: number;
 };
 
 /** The cards: counts for the period (other filters left out on purpose — the cards describe the period). */
@@ -303,14 +337,17 @@ export async function loadSummary(
   people: Record<string, Person>,
 ): Promise<Summary> {
   const f = { ...emptyFilters(from, to) };
-  const [total, created, updated, deleted, sensitive] = await Promise.all([
+  const [total, created, updated, deleted, sensitive, docs, requests, finance] = await Promise.all([
     countOf(f, people),
     countOf(f, people, (q) => q.or(kindOr("create"))),
     countOf(f, people, (q) => q.or(kindOr("update"))),
     countOf(f, people, (q) => q.or(kindOr("delete"))),
     countOf(f, people, (q) => q.or(sensitiveOr())),
+    countOf(f, people, (q) => q.or(DOCS_OR)),
+    countOf(f, people, (q) => q.or(REQUESTS_OR)),
+    countOf(f, people, (q) => q.or(financeOr())),
   ]);
-  return { total, created, updated, deleted, sensitive };
+  return { total, created, updated, deleted, sensitive, docs, requests, finance };
 }
 
 /** distinct employees who did something on a Cairo day */

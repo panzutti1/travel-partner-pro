@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  DOCS_OR,
+  entitiesMatching,
+  financeOr,
+  inFinance,
   classify,
   describe as describeRow,
   diffLines,
@@ -33,7 +37,9 @@ describe("audit center: words, never table names", () => {
     const c = classify(r);
     expect(c.kind).toBe("confirm");
     expect(c.verb).toBe("أكّد");
-    expect(describeRow(r, { label: "R26-00039", noun: "حجز" }, "ar")).toBe("أكّد حجز R26-00039");
+    expect(describeRow(r, { label: "R26-00039", noun: "حجز" }, "ar")).toBe(
+      "تم تأكيد حجز R26-00039",
+    );
     expect(describeRow(r, null, "ar")).not.toMatch(/md_|reservations/);
   });
 
@@ -242,5 +248,54 @@ describe("tables audited since 20261211135723_audit_coverage", () => {
     expect(sensitiveOr()).toContain("details->changes->stage->>after.in.");
     for (const s of [kindOr("update"), kindOr("financial"), sensitiveOr()])
       expect(s.split("(").length).toBe(s.split(")").length);
+  });
+});
+
+describe("reference page wording and cards", () => {
+  it("passive Arabic descriptions, English unchanged", () => {
+    const rec = { label: "R26-00023", noun: "حجز" };
+    expect(describeRow(row({ action: "md_insert" }), rec, "ar")).toBe("تم إنشاء حجز R26-00023");
+    expect(
+      describeRow(row({ details: { changes: { notes: { before: "", after: "x" } } } }), rec, "ar"),
+    ).toBe("تم تعديل بيانات حجز R26-00023 — ملاحظات");
+    expect(
+      describeRow(
+        row({
+          entity: "hotel_bookings",
+          details: { changes: { stage: { before: "awaiting", after: "hotel_confirmation" } } },
+        }),
+        rec,
+        "ar",
+      ),
+    ).toBe("تم إرسال حجز R26-00023 للفندق");
+    expect(describeRow(row({ action: "md_delete", entity: "reservation_guests" }), rec, "ar")).toBe(
+      "تم حذف نزيل في حجز R26-00023",
+    );
+    expect(
+      describeRow(row({ action: "md_insert" }), { label: "R26-00023", noun: "booking" }, "en"),
+    ).toBe("Created booking R26-00023");
+    expect(
+      describeRow(
+        row({ action: "party_opening", entity: "parties" }),
+        { label: "CRP-1 x", noun: "" },
+        "ar",
+      ),
+    ).toBe("سجّل رصيد افتتاحي — CRP-1 x");
+  });
+
+  it("card filters use the real tables", () => {
+    expect(DOCS_OR).toContain("entity.eq.fin_documents");
+    expect(financeOr()).toContain("fin_allocations");
+    expect(financeOr()).toContain("party_offset");
+    expect(inFinance(row({ action: "md_insert", entity: "fin_documents" }))).toBe(true);
+    expect(inFinance(row({ action: "md_insert", entity: "reservations" }))).toBe(false);
+  });
+
+  it("description search finds tables by their words", () => {
+    expect(entitiesMatching("حجز")).toContain("reservations");
+    expect(entitiesMatching("شيك")).toEqual(
+      expect.arrayContaining(["supplier_cheques", "customer_cheques"]),
+    );
+    expect(entitiesMatching("x")).toEqual([]);
   });
 });

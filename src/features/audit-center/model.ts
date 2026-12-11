@@ -995,18 +995,75 @@ export function changedFieldsText(r: AuditRow, lang: Lang, max = 3): string {
   return shown.join("، ") + (more > 0 ? (lang === "en" ? ` +${more}` : ` و${more} غيرهم`) : "");
 }
 
-/** «عدّل حجز R26-00027 — الحالة، سعر البيع» */
+// Arabic descriptions are passive («تم …»): the employee is already in its own column.
+// {n} = the record («حجز R26-00027»).
+const AR_STATUS_TEXT: Record<string, string> = {
+  cancelled: "تم إلغاء {n}",
+  reversed: "تم عكس {n}",
+  released: "تم فك {n}",
+  archived: "تم أرشفة {n}",
+  confirmed: "تم تأكيد {n}",
+  posted: "تم اعتماد {n}",
+  approved: "تمت الموافقة على {n}",
+  rejected: "تم رفض {n}",
+  executed: "تم تنفيذ {n}",
+  done: "تم قفل {n}",
+  bounced: "تم تسجيل ارتداد {n}",
+  hotel_confirmation: "تم إرسال {n} للفندق",
+  checked_in: "تم تسكين {n}",
+  pending_confirmation: "تم إرسال {n} للتأكيد",
+};
+// a stage row is about the booking itself
+const AR_DESC_NOUN: Record<string, string> = { hotel_bookings: "حجز" };
+
+/** «تم تعديل بيانات حجز R26-00027 — الحالة، سعر البيع» (English: «Updated booking R26-00027 — Status»). */
 export function describe(r: AuditRow, rec: RecordRef | null, lang: Lang): string {
   const c = classify(r, lang);
   const recText = rec?.label ? ` ${rec.label}` : "";
   const fields = changedFieldsText(r, lang);
-  if (!NAMED[r.action] && c.known) {
-    const head = `${c.verb} ${nounOf(r.entity, lang)}${recText}`;
-    if (c.kind === "update" && fields) return `${head} — ${fields}`;
-    return head;
-  }
+  if (NAMED[r.action]) return `${c.verb}${recText ? ` —${recText}` : ""}`;
   if (!c.known) return `${c.verb} ${nounOf(r.entity, lang)}${recText}`;
-  return `${c.verb}${recText ? ` —${recText}` : ""}`;
+  if (lang === "en") {
+    const head = `${c.verb} ${nounOf(r.entity, lang)}${recText}`;
+    return c.kind === "update" && fields ? `${head} — ${fields}` : head;
+  }
+  const n = `${AR_DESC_NOUN[r.entity] ?? nounOf(r.entity, lang)}${recText}`;
+  if (r.action === "md_insert") return `تم إنشاء ${n}`;
+  if (r.action === "md_delete") return `تم حذف ${n}`;
+  const st = statusAfter(r);
+  if (st && AR_STATUS_TEXT[st]) return AR_STATUS_TEXT[st].replace("{n}", n);
+  const act = activeAfter(r);
+  if (act !== null) return `تم ${act ? "تفعيل" : "إيقاف"} ${n}`;
+  return `تم تعديل بيانات ${n}${fields ? ` — ${fields}` : ""}`;
+}
+
+/* ─────────── the reference page's cards (server filters; same tables as the module map) ─────────── */
+
+/** «سندات أو فواتير»: vouchers created or changed */
+export const DOCS_OR = "and(entity.eq.fin_documents,action.in.(md_insert,md_update,md_delete))";
+/** «طلبات التعديل»: price / amendment approval requests (audited since 20261211135723) */
+export const REQUESTS_OR = "entity.eq.price_approvals";
+/** «عمليات محاسبية»: anything in the finance module + named financial operations */
+export function financeOr(): string {
+  return [
+    `entity.in.${list(entitiesOf("finance"))}`,
+    `action.in.${list(namedOf((n) => n.kind === "financial"))}`,
+  ].join(",");
+}
+export const inFinance = (r: AuditRow) =>
+  moduleOf(r.entity) === "finance" || NAMED[r.action]?.kind === "financial";
+
+/** tables whose record word or module name contains the typed text (search «بالوصف») */
+export function entitiesMatching(text: string): string[] {
+  const q = fold(text);
+  if (q.length < 2) return [];
+  return Object.entries(ENTITIES)
+    .filter(([, e]) =>
+      [e.noun[0], e.noun[1], MODULES[e.module][0], MODULES[e.module][1]].some((w) =>
+        fold(w).includes(q),
+      ),
+    )
+    .map(([k]) => k);
 }
 
 /* ───────────────────────── people ───────────────────────── */

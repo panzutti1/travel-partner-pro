@@ -9,7 +9,8 @@ import { Field, NativeSelect, TextField } from "@/components/app/ui";
 import { Textarea } from "@/components/ui/textarea";
 import { FormError } from "@/features/master-data/components";
 import { crmKeys, saveLead } from "./api";
-import { KIND_LABEL, type Lead, type LeadDetail, type LeadKind } from "./model";
+import { sources as sourceList, type Lead, type LeadDetail, type LeadKind } from "./model";
+import { useCrmText } from "./ui";
 
 type Form = {
   company: string;
@@ -48,6 +49,7 @@ export function LeadForm({
   canManage,
   staff,
   me = "",
+  sources,
   onClose,
   onSaved,
 }: {
@@ -55,39 +57,50 @@ export function LeadForm({
   canManage: boolean;
   staff: { id: string; name: string }[];
   me?: string;
+  /** existing leads, to offer their sources (typing a new one is fine) */
+  sources?: readonly Pick<Lead, "source">[] | undefined;
   onClose: () => void;
   onSaved?: (id: string) => void;
 }) {
+  const { tr, kind } = useCrmText();
+  const known = sourceList((sources ?? []) as Lead[]);
   const qc = useQueryClient();
   const [f, setF] = useState<Form>(() => fromLead(lead, me));
   const [error, setError] = useState("");
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const save = useMutation({
     mutationFn: () => {
-      if (f.company.trim().length < 2) throw new Error("اكتب اسم الشركة / العميل");
-      if (f.phone.replace(/\D/g, "").length < 7) throw new Error("اكتب رقم تليفون صحيح");
+      if (f.company.trim().length < 2)
+        throw new Error(tr("اكتب اسم الشركة / العميل", "Type the company / person name"));
+      if (f.phone.replace(/\D/g, "").length < 7)
+        throw new Error(tr("اكتب رقم تليفون صحيح", "Type a valid phone number"));
       const p: Record<string, unknown> = { ...f };
       if (!canManage || lead) delete p["owner_id"];
       else p["owner_id"] = f.owner_id || null;
       return saveLead(lead?.id ?? null, p);
     },
     onSuccess: (d) => {
-      toast.success(lead ? "اتحفظ" : "اتضاف العميل المحتمل");
+      toast.success(lead ? tr("اتحفظ", "Saved") : tr("اتضاف العميل المحتمل", "Lead added"));
       qc.setQueryData(crmKeys.lead(d.id), d);
       void qc.invalidateQueries({ queryKey: crmKeys.list });
       onSaved?.(d.id);
       onClose();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+    onError: (e) => setError(e instanceof Error ? e.message : tr("تعذر الحفظ", "Could not save")),
   });
   return (
     <FormDialog
       open
       wide
       onOpenChange={(o) => !o && !save.isPending && onClose()}
-      title={lead ? "تعديل بيانات العميل المحتمل" : "عميل محتمل جديد"}
-      description="الاسم والتليفون بس هما المطلوبين. نفس الرقم مينفعش يتسجل مرتين."
-      submitLabel={lead ? "احفظ" : "ضيفه"}
+      title={
+        lead ? tr("تعديل بيانات العميل المحتمل", "Edit lead") : tr("عميل محتمل جديد", "New lead")
+      }
+      description={tr(
+        "الاسم والتليفون بس هما المطلوبين. نفس الرقم مينفعش يتسجل مرتين.",
+        "Only the name and phone are required. The same number can't be added twice.",
+      )}
+      submitLabel={lead ? tr("احفظ", "Save") : tr("ضيفه", "Add")}
       busy={save.isPending}
       onSubmit={() => {
         setError("");
@@ -96,141 +109,172 @@ export function LeadForm({
     >
       <section className="space-y-3 rounded-2xl border border-primary/20 bg-muted/10 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-bold"><Building2 className="size-4 text-primary" /> بيانات العميل الأساسية</h3>
-          <span className="text-xs text-muted-foreground">الاسم والتليفون مطلوبين</span>
+          <h3 className="flex items-center gap-2 text-sm font-bold">
+            <Building2 className="size-4 text-primary" />{" "}
+            {tr("بيانات العميل الأساسية", "Basic details")}
+          </h3>
+          <span className="text-xs text-muted-foreground">
+            {tr("الاسم والتليفون مطلوبين", "Name and phone are required")}
+          </span>
         </div>
-        <div role="radiogroup" aria-label="النوع" className="grid grid-cols-3 gap-2">
-        {(Object.keys(KIND_LABEL) as LeadKind[]).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={f.kind === k}
-            onClick={() => set("kind", k)}
-            className={cn(
-              "min-h-11 rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
-              f.kind === k
-                ? "border-primary bg-primary/10 font-semibold ring-1 ring-primary"
-                : "hover:bg-muted",
+        <div role="radiogroup" aria-label={tr("النوع", "Type")} className="grid grid-cols-3 gap-2">
+          {(["company", "authority", "individual"] as LeadKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={f.kind === k}
+              onClick={() => set("kind", k)}
+              className={cn(
+                "min-h-11 rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                f.kind === k
+                  ? "border-primary bg-primary/10 font-semibold ring-1 ring-primary"
+                  : "hover:bg-muted",
+              )}
+            >
+              {kind(k)}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label={
+              f.kind === "individual"
+                ? tr("الاسم", "Name")
+                : tr("اسم الشركة / الجهة", "Company / organisation")
+            }
+            value={f.company}
+            onChange={(e) => set("company", e.target.value)}
+            maxLength={200}
+            required
+            autoFocus
+          />
+          <TextField
+            label={tr("التليفون", "Phone")}
+            value={f.phone}
+            onChange={(e) => set("phone", e.target.value)}
+            maxLength={40}
+            inputMode="tel"
+            dir="ltr"
+            required
+            placeholder="01xxxxxxxxx"
+          />
+        </div>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <ContactRound className="size-4 text-primary" />{" "}
+          {tr("الشخص المسؤول ووسائل التواصل", "Contact person")}
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label={tr("اسم المسؤول", "Contact name")}
+            value={f.contact_name}
+            onChange={(e) => set("contact_name", e.target.value)}
+            maxLength={120}
+          />
+          <TextField
+            label={tr("وظيفته", "Job title")}
+            value={f.contact_job}
+            onChange={(e) => set("contact_job", e.target.value)}
+            maxLength={120}
+          />
+          <TextField
+            label={tr("تليفون تاني", "Second phone")}
+            value={f.phone2}
+            onChange={(e) => set("phone2", e.target.value)}
+            maxLength={40}
+            inputMode="tel"
+            dir="ltr"
+          />
+          <TextField
+            label={tr("الإيميل", "Email")}
+            value={f.email}
+            onChange={(e) => set("email", e.target.value)}
+            maxLength={200}
+            type="email"
+            dir="ltr"
+          />
+        </div>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <MapPin className="size-4 text-primary" />{" "}
+          {tr("الموقع والمصدر والاهتمامات", "Location, source and interest")}
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label={tr("المدينة", "City")}
+            value={f.city}
+            onChange={(e) => set("city", e.target.value)}
+            maxLength={80}
+          />
+          <TextField
+            label={tr("المصدر", "Source")}
+            hint={tr(
+              "جه منين: شيت معرض، فيسبوك، ترشيح…",
+              "Where from: exhibition list, Facebook, referral…",
             )}
-          >
-            {KIND_LABEL[k]}
-          </button>
-        ))}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          label={f.kind === "individual" ? "الاسم" : "اسم الشركة / الجهة"}
-          value={f.company}
-          onChange={(e) => set("company", e.target.value)}
-          maxLength={200}
-          required
-          autoFocus
-        />
-        <TextField
-          label="التليفون"
-          value={f.phone}
-          onChange={(e) => set("phone", e.target.value)}
-          maxLength={40}
-          inputMode="tel"
-          dir="ltr"
-          required
-          placeholder="01xxxxxxxxx"
-        />
-      </div>
-      </section>
-      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-bold"><ContactRound className="size-4 text-primary" /> الشخص المسؤول ووسائل التواصل</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          label="اسم المسؤول"
-          value={f.contact_name}
-          onChange={(e) => set("contact_name", e.target.value)}
-          maxLength={120}
-        />
-        <TextField
-          label="وظيفته"
-          value={f.contact_job}
-          onChange={(e) => set("contact_job", e.target.value)}
-          maxLength={120}
-        />
-        <TextField
-          label="تليفون تاني"
-          value={f.phone2}
-          onChange={(e) => set("phone2", e.target.value)}
-          maxLength={40}
-          inputMode="tel"
-          dir="ltr"
-        />
-        <TextField
-          label="الإيميل"
-          value={f.email}
-          onChange={(e) => set("email", e.target.value)}
-          maxLength={200}
-          type="email"
-          dir="ltr"
-        />
+            list="crm-sources"
+            value={f.source}
+            onChange={(e) => set("source", e.target.value)}
+            maxLength={80}
+          />
+          <TextField
+            label={tr("العنوان", "Address")}
+            value={f.address}
+            onChange={(e) => set("address", e.target.value)}
+            maxLength={300}
+            className="sm:col-span-2"
+          />
+          <TextField
+            label={tr("مهتم بإيه", "Interested in")}
+            hint={tr(
+              "فنادق، عمرة، رحلات موظفين، مؤتمرات…",
+              "Hotels, umrah, staff trips, conferences…",
+            )}
+            value={f.interest}
+            onChange={(e) => set("interest", e.target.value)}
+            maxLength={300}
+            className="sm:col-span-2"
+          />
         </div>
       </section>
       <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-bold"><MapPin className="size-4 text-primary" /> الموقع والمصدر والاهتمامات</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          label="المدينة"
-          value={f.city}
-          onChange={(e) => set("city", e.target.value)}
-          maxLength={80}
-        />
-        <TextField
-          label="المصدر"
-          hint="جه منين: شيت معرض، فيسبوك، ترشيح…"
-          value={f.source}
-          onChange={(e) => set("source", e.target.value)}
-          maxLength={80}
-        />
-        <TextField
-          label="العنوان"
-          value={f.address}
-          onChange={(e) => set("address", e.target.value)}
-          maxLength={300}
-          className="sm:col-span-2"
-        />
-        <TextField
-          label="مهتم بإيه"
-          hint="فنادق، عمرة، رحلات موظفين، مؤتمرات…"
-          value={f.interest}
-          onChange={(e) => set("interest", e.target.value)}
-          maxLength={300}
-          className="sm:col-span-2"
-        />
-        </div>
-      </section>
-      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-bold"><NotebookPen className="size-4 text-primary" /> ملاحظات إضافية</h3>
-      <Field label="ملاحظات">
-        <Textarea
-          value={f.notes}
-          onChange={(e) => set("notes", e.target.value)}
-          rows={2}
-          maxLength={2000}
-        />
-      </Field>
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <NotebookPen className="size-4 text-primary" /> {tr("ملاحظات إضافية", "More notes")}
+        </h3>
+        <Field label={tr("ملاحظات", "Notes")}>
+          <Textarea
+            value={f.notes}
+            onChange={(e) => set("notes", e.target.value)}
+            rows={2}
+            maxLength={2000}
+          />
+        </Field>
       </section>
       {canManage && !lead && (
         <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-bold"><UserRound className="size-4 text-primary" /> توزيع العميل</h3>
-        <Field label="الموظف المسؤول عنه">
-          <NativeSelect value={f.owner_id} onChange={(e) => set("owner_id", e.target.value)}>
-            <option value="">— مش متوزع —</option>
-            {staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
+          <h3 className="flex items-center gap-2 text-sm font-bold">
+            <UserRound className="size-4 text-primary" /> {tr("توزيع العميل", "Owner")}
+          </h3>
+          <Field label={tr("الموظف المسؤول عنه", "Responsible employee")}>
+            <NativeSelect value={f.owner_id} onChange={(e) => set("owner_id", e.target.value)}>
+              <option value="">{tr("— مش متوزع —", "— Unassigned —")}</option>
+              {staff.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
         </section>
       )}
+      <datalist id="crm-sources">
+        {known.map((x) => (
+          <option key={x} value={x} />
+        ))}
+      </datalist>
       <FormError message={error} />
     </FormDialog>
   );

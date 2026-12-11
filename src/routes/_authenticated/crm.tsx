@@ -1,14 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { NoAccess } from "@/features/master-data/components";
-import { CrmPage, type CrmTab } from "@/features/crm/CrmPage";
+import { CRM_TABS, CrmPage, type CrmTab } from "@/features/crm/CrmPage";
 
 type Search = { tab?: CrmTab; open?: string };
 
 // «العملاء المحتملين» (owner 2026-11-21): leads from sheets, one-tap call results, follow-ups, reports.
 export const Route = createFileRoute("/_authenticated/crm")({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    ...(s["tab"] === "report" ? { tab: "report" as const } : {}),
+    // «list» is the default and stays out of the address (old links keep working)
+    ...(CRM_TABS.includes(s["tab"] as CrmTab) && s["tab"] !== "list"
+      ? { tab: s["tab"] as CrmTab }
+      : {}),
     ...(typeof s["open"] === "string" && /^[0-9a-f-]{36}$/i.test(s["open"])
       ? { open: s["open"] }
       : {}),
@@ -36,7 +39,7 @@ function CrmRoute() {
       open={s.open}
       onTab={(t) =>
         void navigate({
-          search: { ...(t === "report" ? { tab: t } : {}), ...(s.open ? { open: s.open } : {}) },
+          search: { ...(t !== "list" ? { tab: t } : {}), ...(s.open ? { open: s.open } : {}) },
         })
       }
       onOpen={(id) =>

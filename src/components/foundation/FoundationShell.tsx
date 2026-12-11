@@ -842,7 +842,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["settings.edit", "settings.view"],
       },
       { to: "/accounts", label: "المستخدمون والأدوار", icon: Users, permissions: ["users.view"] },
-      { to: "/audit", label: "سجل التدقيق", icon: ShieldCheck, permissions: ["audit.view"] },
+      {
+        to: "/audit",
+        label: "مركز التدقيق والنشاط",
+        icon: ShieldCheck,
+        permissions: ["audit.view"],
+      },
       // the general manager's own screen: never in public.access_pages, so nobody can be given it
       { to: "/permissions", label: "الصلاحيات", icon: KeyRound, permissions: ["access.manage"] },
     ],

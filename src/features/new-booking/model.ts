@@ -1779,7 +1779,13 @@ export function buildPayload(args: {
   lines: readonly Line[];
   /** payment plan per line (by key) and the payments made now */
   pay?:
-    | { lines: Record<number, { arrival: number; hotel: number; box?: string }>; group: Json }
+    | {
+        lines: Record<
+          number,
+          { arrival: number; hotel: number; box?: string; supplier_now?: number }
+        >;
+        group: Json;
+      }
     | undefined;
 }): Json {
   // everybody is sent, named or not: the head count and children's ages count (owner 2026-11-16)

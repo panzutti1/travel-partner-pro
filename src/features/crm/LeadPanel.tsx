@@ -1,49 +1,64 @@
-// One lead in a side sheet (owner 2026-11-21): its data, one tap per call result, «مش مهتم» with a reason +
-// «فيه أمل نرجعله؟», the whole history, and «اتقفل — حوّله لعميل» which opens the customer in the system.
-import { useState } from "react";
+// One lead in a side drawer (owner 2026-11-21; redesign 2026-12-11 after the owner's reference): who it is and
+// how to reach him on one side, the work on the other — log a call (one tap per result; «مش مهتم» with a reason
+// and «فيه أمل نرجعله؟»), add a note, schedule the next call, convert a won deal into a customer — and the whole
+// history under it. Every action is a crm_* RPC; the stage moves only on the server (crm_log / crm_convert).
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BellRing,
+  Building2,
   CalendarClock,
+  CalendarPlus,
   Check,
   Copy,
   Handshake,
+  History,
   LoaderCircle,
+  Mail,
+  MapPin,
   MessageCircle,
+  MoreHorizontal,
+  NotebookPen,
   Pencil,
   Phone,
   PhoneCall,
   PhoneMissed,
   PhoneOff,
   Send,
+  Sparkles,
+  Tag,
   ThumbsDown,
   ThumbsUp,
+  UserRound,
   UserRoundCheck,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
 import { assignLeads, convertLead, crmKeys, leadQuery, logCall } from "./api";
 import {
-  KIND_LABEL,
-  OUTCOME_LABEL,
   REASONS,
-  STAGE_LABEL,
   NEXT_DEFAULT_HOURS,
-  dueState,
+  STAGE_LABEL,
   needsNext,
-  stageTone,
   type Activity,
+  type Lead,
   type LeadDetail,
   type Outcome,
 } from "./model";
 import { LeadForm } from "./LeadForm";
+import { NextChip, Owner, StageBadge, relDay, stamp, telHref, useCrmText } from "./ui";
 
 const ICON: Record<Outcome, typeof Phone> = {
   interested: ThumbsUp,
@@ -148,32 +163,47 @@ export const waLink = (phone: string) => {
   return `https://wa.me/${d}`;
 };
 
+type Mode = null | "call" | "schedule";
+
 export function LeadPanel({
   id,
   canManage,
   staff,
+  sources,
   onClose,
 }: {
   id: string;
   canManage: boolean;
   staff: { id: string; name: string }[];
+  sources?: readonly Pick<Lead, "source">[];
   onClose: () => void;
 }) {
+  const { tr, dir } = useCrmText();
   const q = useQuery(leadQuery(id));
   const [edit, setEdit] = useState(false);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="left" className="w-full overflow-y-auto border-r border-primary/20 bg-background p-0 sm:max-w-[640px]">
+      <SheetContent
+        side="right"
+        dir={dir}
+        className="w-full overflow-y-auto bg-background p-0 sm:max-w-[980px]"
+      >
         {q.error ? (
           <div className="p-6">
             <ErrorBox error={q.error} />
           </div>
         ) : !q.data ? (
           <div className="p-6">
-            <Loading label="جارٍ التحميل" />
+            <Loading label={tr("جارٍ التحميل", "Loading")} />
           </div>
         ) : (
-          <Body lead={q.data} canManage={canManage} staff={staff} onEdit={() => setEdit(true)} />
+          <Body
+            key={q.data.id}
+            lead={q.data}
+            canManage={canManage}
+            staff={staff}
+            onEdit={() => setEdit(true)}
+          />
         )}
       </SheetContent>
       {edit && q.data && (
@@ -181,6 +211,7 @@ export function LeadPanel({
           lead={q.data}
           canManage={canManage}
           staff={staff}
+          sources={sources}
           onClose={() => setEdit(false)}
         />
       )}
@@ -199,14 +230,19 @@ function Body({
   staff: { id: string; name: string }[];
   onEdit: () => void;
 }) {
+  const { tr, kind, outcome: outcomeWord } = useCrmText();
   const qc = useQueryClient();
-  const [outcome, setOutcome] = useState<Outcome | "note" | null>(null);
+  const [mode, setMode] = useState<Mode>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [note, setNote] = useState("");
   const [next, setNext] = useState("");
   const [reason, setReason] = useState("");
   const [hope, setHope] = useState<boolean | null>(null);
   const [error, setError] = useState("");
-  const due = dueState(lead);
+  const [quick, setQuick] = useState("");
+  const quickRef = useRef<HTMLTextAreaElement>(null);
+  const won = lead.stage === "won";
+  const canConvert = lead.stage === "interested" || lead.stage === "quote";
 
   const refresh = (d?: LeadDetail) => {
     if (d) qc.setQueryData(crmKeys.lead(lead.id), d);
@@ -215,6 +251,7 @@ function Body({
     void qc.invalidateQueries({ queryKey: ["crm", "report"] });
   };
   const reset = () => {
+    setMode(null);
     setOutcome(null);
     setNote("");
     setNext("");
@@ -225,14 +262,25 @@ function Body({
 
   const log = useMutation({
     mutationFn: (o: Outcome | "note") => {
-      if (o !== "not_interested" && needsNext(o, hope) && !next)
-        throw new Error("حدد إمتى نكلمه تاني");
-      if (o === "not_interested") {
-        if (!reason.trim()) throw new Error("اكتب أو اختار السبب");
-        if (hope === null) throw new Error("فيه أمل نرجعله ولا لأ؟");
-        if (hope && !next) throw new Error("حدد إمتى نرجعله");
+      if (mode === "schedule") {
+        if (!next) throw new Error(tr("حدد ميعاد المتابعة", "Pick the follow-up time"));
+        return logCall({
+          lead: lead.id,
+          outcome: "note",
+          note: note.trim() || "اتحدد ميعاد المتابعة",
+          next: toIso(next),
+          reason: "",
+          hope: false,
+        });
       }
-      if (o === "note" && !note.trim()) throw new Error("اكتب الملاحظة");
+      if (o !== "not_interested" && o !== "note" && needsNext(o, hope) && !next)
+        throw new Error(tr("حدد إمتى نكلمه تاني", "Pick when to call again"));
+      if (o === "not_interested") {
+        if (!reason.trim()) throw new Error(tr("اكتب أو اختار السبب", "Type or pick the reason"));
+        if (hope === null)
+          throw new Error(tr("فيه أمل نرجعله ولا لأ؟", "Is there hope to call back?"));
+        if (hope && !next) throw new Error(tr("حدد إمتى نرجعله", "Pick when to call back"));
+      }
       return logCall({
         lead: lead.id,
         outcome: o,
@@ -243,415 +291,679 @@ function Body({
       });
     },
     onSuccess: (d, o) => {
-      toast.success(o === "note" ? "اتسجلت الملاحظة" : `اتسجلت المكالمة: ${OUTCOME_LABEL[o] ?? o}`);
+      toast.success(
+        mode === "schedule"
+          ? tr("اتحدد ميعاد المتابعة", "Follow-up scheduled")
+          : tr(`اتسجلت المكالمة: ${outcomeWord(o)}`, `Call logged: ${outcomeWord(o)}`),
+      );
       refresh(d);
       reset();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر التسجيل"),
+    onError: (e) => setError(e instanceof Error ? e.message : tr("تعذر التسجيل", "Could not save")),
+  });
+
+  const addNote = useMutation({
+    mutationFn: () => {
+      if (!quick.trim()) throw new Error(tr("اكتب الملاحظة", "Type the note"));
+      return logCall({
+        lead: lead.id,
+        outcome: "note",
+        note: quick.trim(),
+        next: null,
+        reason: "",
+        hope: false,
+      });
+    },
+    onSuccess: (d) => {
+      toast.success(tr("اتسجلت الملاحظة", "Note added"));
+      setQuick("");
+      refresh(d);
+    },
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : tr("تعذر التسجيل", "Could not save")),
   });
 
   const convert = useMutation({
     mutationFn: () => convertLead(lead.id, note.trim()),
     onSuccess: (r) => {
-      toast.success(r.existed ? "العميل كان متسجل — اتربط بيه" : "اتقفل وبقى عميل في السيستم");
+      toast.success(
+        r.existed
+          ? tr("العميل كان متسجل — اتربط بيه", "Customer already existed — linked")
+          : tr("اتقفل وبقى عميل في السيستم", "Won — now a customer in the system"),
+      );
       void qc.invalidateQueries({ queryKey: crmKeys.lead(lead.id) });
       void qc.invalidateQueries({ queryKey: ["hb", "customers"] });
       refresh();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر تحويله لعميل"),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : tr("تعذر تحويله لعميل", "Could not convert")),
   });
 
   const assign = useMutation({
     mutationFn: (to: string | null) => assignLeads([lead.id], to),
     onSuccess: () => {
-      toast.success("اتحول");
+      toast.success(tr("اتحول", "Reassigned"));
       void qc.invalidateQueries({ queryKey: crmKeys.lead(lead.id) });
       refresh();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر التحويل"),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : tr("تعذر التحويل", "Could not reassign")),
   });
 
-  // pick the result (it lights up), then «نكلمه إمتى تاني» + note, then «سجّل»
-  const tap = (o: Outcome | "note") => {
+  const pickOutcome = (o: Outcome) => {
     setError("");
-    if (outcome === o) return;
     setOutcome(o);
     setHope(null);
     if (o !== "not_interested") setReason("");
-    const h = o === "note" ? undefined : NEXT_DEFAULT_HOURS[o];
+    const h = NEXT_DEFAULT_HOURS[o];
     setNext(h ? inHours(h) : "");
+  };
+  const startCall = (o: Outcome | null = null) => {
+    reset();
+    setMode("call");
+    if (o) pickOutcome(o);
+  };
+  const startSchedule = () => {
+    reset();
+    setMode("schedule");
+    setNext(inHours(24));
   };
 
   const phones = [lead.phone, lead.phone2].filter(Boolean);
+  const place = [lead.city, lead.address].filter(Boolean).join(" — ");
 
   return (
     <div className="flex min-h-full min-w-0 flex-col">
-      <header className="space-y-4 border-b border-primary/15 bg-gradient-to-b from-primary/10 via-muted/20 to-background px-4 pb-5 pt-10 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-              stageTone(lead.stage),
+      <header className="space-y-3 border-b bg-card px-4 pb-4 pt-5 pe-12 sm:px-6 sm:pe-14">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-orange-50 text-primary dark:bg-primary/15">
+            {lead.kind === "individual" ? (
+              <UserRound className="size-6" aria-hidden />
+            ) : (
+              <Building2 className="size-6" aria-hidden />
             )}
-          >
-            {STAGE_LABEL[lead.stage]}
           </span>
-          <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
-            {KIND_LABEL[lead.kind]}
-          </span>
-          {lead.source && (
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
-              المصدر: {lead.source}
-            </span>
-          )}
-          {due && (
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                due === "late"
-                  ? "bg-bad/15 text-bad"
-                  : due === "today"
-                    ? "bg-warn/20 text-warn"
-                    : "bg-muted",
-              )}
-            >
-              {due === "late" ? "متأخر" : due === "today" ? "النهارده" : "المكالمة الجاية"}:{" "}
-              {when(lead.next_call_at)}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <SheetTitle className="text-2xl font-bold leading-snug">{lead.company}</SheetTitle>
-            <SheetDescription>
-              {[lead.contact_name, lead.contact_job].filter(Boolean).join(" — ") ||
-                "مفيش اسم مسؤول"}
-              {lead.city ? ` · ${lead.city}` : ""}
+          <div className="min-w-0 flex-1">
+            <SheetTitle className="text-xl font-extrabold leading-snug sm:text-2xl">
+              {lead.company}
+            </SheetTitle>
+            <SheetDescription className="mt-0.5">
+              {[kind(lead.kind), [lead.contact_name, lead.contact_job].filter(Boolean).join(" — ")]
+                .filter(Boolean)
+                .join(" · ")}
             </SheetDescription>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <StageBadge stage={lead.stage} />
+              <NextChip lead={lead} />
+            </div>
           </div>
-          <Button size="sm" variant="outline" onClick={onEdit}>
-            <Pencil className="size-3.5" />
-            تعديل
-          </Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          {phones.map((p) => (
-            <div key={p} className="flex items-center gap-1 rounded-lg border bg-background p-1">
-              <a
-                href={`tel:${p.replace(/[^\d+]/g, "")}`}
-                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold tabular-nums hover:bg-muted"
-                dir="ltr"
+          {!won && (
+            <>
+              <ActionBtn
+                primary
+                icon={PhoneCall}
+                on={mode === "call"}
+                onClick={() => (mode === "call" ? reset() : startCall())}
               >
-                <PhoneCall className="size-3.5 text-primary" />
-                {p}
-              </a>
+                {tr("سجّل مكالمة", "Log a call")}
+              </ActionBtn>
+              <ActionBtn icon={NotebookPen} onClick={() => quickRef.current?.focus()}>
+                {tr("أضف ملاحظة", "Add note")}
+              </ActionBtn>
+              <ActionBtn
+                icon={CalendarPlus}
+                on={mode === "schedule"}
+                onClick={() => (mode === "schedule" ? reset() : startSchedule())}
+              >
+                {tr("جدولة متابعة", "Schedule follow-up")}
+              </ActionBtn>
+            </>
+          )}
+          {canConvert && (
+            <button
+              type="button"
+              disabled={convert.isPending}
+              onClick={() => convert.mutate()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {convert.isPending ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Handshake className="size-4" aria-hidden />
+              )}
+              {tr("وافق — حوّله لعميل", "Won — convert to customer")}
+            </button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                title="نسخ الرقم"
-                className="rounded-md p-1.5 hover:bg-muted"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(p).then(
-                    () => toast.success("اتنسخ الرقم"),
-                    () => undefined,
-                  );
-                }}
+                aria-label={tr("إجراءات أكتر", "More actions")}
+                className="grid size-9 place-items-center rounded-xl border bg-card text-muted-foreground hover:text-foreground"
               >
-                <Copy className="size-3.5" />
+                <MoreHorizontal className="size-4" />
               </button>
-              <a
-                href={waLink(p)}
-                target="_blank"
-                rel="noreferrer"
-                title="واتساب"
-                className="rounded-md p-1.5 text-emerald-600 hover:bg-muted"
-              >
-                <MessageCircle className="size-3.5" />
-              </a>
-            </div>
-          ))}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem onSelect={onEdit}>
+                <Pencil className="size-4" /> {tr("تعديل البيانات", "Edit details")}
+              </DropdownMenuItem>
+              {!won && (
+                <DropdownMenuItem onSelect={() => startCall("not_interested")}>
+                  <ThumbsDown className="size-4 text-rose-600" /> {tr("مش مهتم", "Not interested")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem asChild>
+                <a href={waLink(lead.phone)} target="_blank" rel="noreferrer">
+                  <MessageCircle className="size-4 text-emerald-600" /> {tr("واتساب", "WhatsApp")}
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <dl className="grid grid-cols-2 gap-3 rounded-xl border border-primary/15 bg-card/75 p-3 text-sm sm:grid-cols-3">
-          <Info k="المسؤول عنه" v={lead.owner_name ?? "مش متوزع"} />
-          <Info k="المكالمات" v={String(lead.calls)} />
-          <Info k="آخر مكالمة" v={lead.last_call_at ? when(lead.last_call_at) : "—"} />
-          {lead.email && <Info k="الإيميل" v={lead.email} ltr />}
-          {lead.interest && <Info k="مهتم بإيه" v={lead.interest} />}
-          {lead.lost_reason && <Info k="السبب" v={lead.lost_reason} />}
-        </dl>
-        {lead.notes && <p className="rounded-lg bg-background p-2.5 text-sm">{lead.notes}</p>}
-        {canManage && (
-          <label className="flex items-center gap-2 text-sm">
-            <span className="shrink-0 text-muted-foreground">حوّله لـ</span>
-            <NativeSelect
-              className="h-8 max-w-56"
-              value={lead.owner_id ?? ""}
-              disabled={assign.isPending}
-              onChange={(e) => assign.mutate(e.target.value || null)}
-            >
-              <option value="">— مش متوزع —</option>
-              {staff.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-        )}
       </header>
 
-      <section className="space-y-4 border-b border-primary/15 px-4 py-5 sm:px-6">
-        {lead.stage === "won" ? (
-          <div className="space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
-            <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
-              <UserRoundCheck className="size-5" />
-              اتقفل وبقى عميل في السيستم {lead.party_code ? `(${lead.party_code})` : ""}
-            </p>
-            {lead.party_id && (
-              <div className="flex flex-wrap gap-2">
-                <Button asChild size="sm">
-                  <Link to="/new-booking" search={{ customer: lead.party_id }}>
-                    حجز جديد ليه
-                  </Link>
-                </Button>
-                <Button asChild size="sm" variant="outline">
-                  <Link to="/customer" search={{ id: lead.party_id }}>
-                    افتح ملف العميل
-                  </Link>
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-base font-bold">تسجيل نتيجة المكالمة</p>
-              <span className="text-xs text-muted-foreground">اختار النتيجة، ثم سجّل الملاحظات والمتابعة</span>
-            </div>
-            <p className="text-sm font-semibold">
-              {lead.stage === "lost"
-                ? "مقفول — لو رجع كلّمك سجّل المكالمة ويتفتح تاني"
-                : "المكالمة دي نتيجتها إيه؟"}
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {OUTCOME_ORDER.map((o) => {
-                const I = ICON[o];
-                const on = outcome === o;
-                const t = TONE[o];
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    aria-pressed={on}
-                    disabled={log.isPending}
-                    onClick={() => tap(o)}
-                    className={cn(
-                      "relative flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border-2 p-3 text-center text-xs font-semibold transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60",
-                      on ? cn(t.on, "scale-[1.03] shadow-md") : cn("border-border", t.hover),
-                      outcome && !on && "opacity-55",
-                    )}
-                  >
-                    {on && <Check className="absolute end-1.5 top-1.5 size-3.5" aria-hidden />}
-                    <I className={cn("size-5", on ? "" : t.icon)} />
-                    {OUTCOME_LABEL[o]}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                aria-pressed={outcome === "note"}
-                onClick={() => tap("note")}
-                className={cn(
-                  "relative flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-3 text-xs font-semibold transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary",
-                  outcome === "note"
-                    ? "scale-[1.03] border-solid border-slate-700 bg-slate-700 text-white shadow-md"
-                    : "hover:bg-muted",
-                  outcome && outcome !== "note" && "opacity-55",
-                )}
-              >
-                {outcome === "note" && (
-                  <Check className="absolute end-1.5 top-1.5 size-3.5" aria-hidden />
-                )}
-                <Pencil
-                  className={cn("size-5", outcome === "note" ? "" : "text-muted-foreground")}
-                />
-                ملاحظة بس
-              </button>
-            </div>
-
-            {outcome && (
-              <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/[0.045] p-4 shadow-sm">
-                <p className="text-sm">
-                  اخترت:{" "}
-                  <span
-                    className={cn(
-                      "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                      outcome === "note" ? "bg-slate-700 text-white" : TONE[outcome].on,
-                    )}
-                  >
-                    {outcome === "note" ? "ملاحظة بس" : OUTCOME_LABEL[outcome]}
-                  </span>
-                </p>
-
-                {outcome === "not_interested" && (
-                  <div className="space-y-3">
-                    <p className="text-sm font-semibold">ليه مش مهتم؟</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {REASONS.map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => setReason(r)}
-                          className={cn(
-                            "rounded-full border px-3 py-1 text-xs",
-                            reason === r
-                              ? "border-rose-500 bg-rose-500 text-white"
-                              : "bg-background hover:bg-muted",
-                          )}
-                        >
-                          {r}
-                        </button>
-                      ))}
-                    </div>
-                    <Input
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="أو اكتب السبب"
-                      maxLength={300}
-                    />
-                    <p className="text-sm font-semibold">فيه أمل نرجعله؟</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHope(true);
-                          if (!next) setNext(inHours(24 * 30));
-                        }}
-                        className={cn(
-                          "rounded-xl border-2 p-2.5 text-sm",
-                          hope === true
-                            ? "border-amber-500 bg-amber-500 font-semibold text-white"
-                            : "bg-background hover:bg-muted",
-                        )}
-                      >
-                        أيوه — نكلمه تاني بعدين
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHope(false);
-                          setNext("");
-                        }}
-                        className={cn(
-                          "rounded-xl border-2 p-2.5 text-sm",
-                          hope === false
-                            ? "border-rose-600 bg-rose-600 font-semibold text-white"
-                            : "bg-background hover:bg-muted",
-                        )}
-                      >
-                        لأ — يتقفل
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {needsNext(outcome, hope) && <NextPicker value={next} onChange={setNext} />}
-                {outcome === "wrong_number" && (
-                  <p className="text-xs text-muted-foreground">
-                    الرقم الغلط بيتقفل ومش هيتفكرك بيه.
-                  </p>
-                )}
-                {outcome === "not_interested" && hope === false && (
-                  <p className="text-xs text-muted-foreground">هيتقفل ومش هيتفكرك بيه تاني.</p>
-                )}
-
-                <Textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={
-                    outcome === "note" ? "اكتب الملاحظة" : "ملاحظة: اتكلمنا في إيه (بتظهر في الشيت)"
-                  }
-                  rows={2}
-                  maxLength={2000}
-                />
-                {error && <p className="text-sm text-bad">{error}</p>}
-                <div className="flex gap-2">
-                  <Button disabled={log.isPending} onClick={() => log.mutate(outcome)}>
-                    {log.isPending && <LoaderCircle className="size-4 animate-spin" />}
-                    سجّل
-                  </Button>
-                  <Button variant="ghost" onClick={reset}>
-                    إلغاء
-                  </Button>
-                </div>
-              </div>
-            )}
-            {!outcome && error && <p className="text-sm text-bad">{error}</p>}
-
-            {(lead.stage === "interested" || lead.stage === "quote") && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3">
-                <p className="text-sm">وافق؟ حوّله لعميل في السيستم وابدأ حجزه.</p>
-                <Button
-                  size="sm"
-                  className="bg-emerald-600 text-white hover:bg-emerald-700"
-                  disabled={convert.isPending}
-                  onClick={() => convert.mutate()}
+      <div className="grid min-w-0 flex-1 gap-4 p-4 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-4">
+          <section className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
+            <h3 className="text-sm font-bold">{tr("بيانات التواصل", "Contact")}</h3>
+            {phones.map((p) => (
+              <div key={p} className="flex items-center justify-between gap-2">
+                <a
+                  href={telHref(p)}
+                  className="flex min-w-0 items-center gap-2 text-sm font-semibold tabular-nums hover:text-primary"
+                  dir="ltr"
                 >
-                  {convert.isPending ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Handshake className="size-4" />
-                  )}
-                  اتقفل — حوّله لعميل
-                </Button>
+                  <Phone className="size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="truncate">{p}</span>
+                </a>
+                <span className="flex shrink-0 items-center gap-1">
+                  <a
+                    href={waLink(p)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={tr("واتساب", "WhatsApp")}
+                    className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-500/15"
+                  >
+                    <MessageCircle className="size-4" />
+                  </a>
+                  <a
+                    href={telHref(p)}
+                    title={tr("اتصال", "Call")}
+                    className="grid size-8 place-items-center rounded-lg bg-orange-50 text-primary hover:bg-orange-100 dark:bg-primary/15"
+                  >
+                    <Phone className="size-4" />
+                  </a>
+                  <button
+                    type="button"
+                    title={tr("نسخ الرقم", "Copy number")}
+                    className="grid size-8 place-items-center rounded-lg hover:bg-muted"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(p).then(
+                        () => toast.success(tr("اتنسخ الرقم", "Number copied")),
+                        () => undefined,
+                      );
+                    }}
+                  >
+                    <Copy className="size-4" />
+                  </button>
+                </span>
               </div>
-            )}
-          </>
-        )}
-      </section>
-
-      <section className="flex-1 px-4 py-5 sm:px-6">
-        <h3 className="mb-4 border-b border-primary/20 pb-3 text-base font-bold">سجل نشاط العميل</h3>
-        {lead.activities.length === 0 ? (
-          <p className="text-sm text-muted-foreground">لسه مفيش مكالمات.</p>
-        ) : (
-          <ol className="relative space-y-4 border-s border-primary/20 ps-5">
-            {lead.activities.map((a) => (
-              <TimelineItem key={a.id} a={a} />
             ))}
-          </ol>
-        )}
-      </section>
+            {lead.email && <Fact icon={Mail} ltr value={lead.email} />}
+            {place && <Fact icon={MapPin} value={place} />}
+          </section>
+
+          <section className="rounded-2xl border bg-card p-4 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold">
+              {tr("تفاصيل العميل المحتمل", "Lead details")}
+            </h3>
+            <dl className="space-y-2.5 text-sm">
+              <Row k={tr("المصدر", "Source")} icon={Tag}>
+                {lead.source || (
+                  <span className="text-muted-foreground">{tr("غير محدد", "Not set")}</span>
+                )}
+              </Row>
+              <Row k={tr("الموظف المسؤول", "Owner")} icon={UserRound}>
+                {canManage && !won ? (
+                  <NativeSelect
+                    className="h-8 w-full"
+                    value={lead.owner_id ?? ""}
+                    disabled={assign.isPending}
+                    onChange={(e) => assign.mutate(e.target.value || null)}
+                  >
+                    <option value="">{tr("— مش متوزع —", "— Unassigned —")}</option>
+                    {staff.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                ) : (
+                  <Owner name={lead.owner_name} />
+                )}
+              </Row>
+              <Row k={tr("مهتم بإيه", "Interested in")} icon={Sparkles}>
+                {lead.interest || <span className="text-muted-foreground">—</span>}
+              </Row>
+              <Row k={tr("المكالمات", "Calls")} icon={PhoneCall}>
+                <span className="tabular-nums">{lead.calls}</span>
+              </Row>
+              <Row k={tr("آخر تواصل", "Last contact")} icon={History}>
+                {lead.last_call_at ? (
+                  <LastWhen iso={lead.last_call_at} outcome={lead.last_outcome} />
+                ) : (
+                  <span className="text-muted-foreground">{tr("لسه", "Not yet")}</span>
+                )}
+              </Row>
+              <Row k={tr("المتابعة الجاية", "Next follow-up")} icon={CalendarClock}>
+                <NextChip lead={lead} />
+              </Row>
+              {lead.lost_reason && (
+                <Row k={tr("السبب", "Reason")} icon={ThumbsDown}>
+                  {lead.lost_reason}
+                </Row>
+              )}
+              <Row k={tr("اتضاف", "Added")} icon={CalendarPlus}>
+                <CreatedAt iso={lead.created_at} />
+              </Row>
+            </dl>
+            {lead.notes && (
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-muted/50 p-3 text-sm">
+                {lead.notes}
+              </p>
+            )}
+          </section>
+        </aside>
+
+        <main className="min-w-0 space-y-4">
+          {won ? (
+            <div className="space-y-3 rounded-2xl border border-emerald-500/40 bg-emerald-50 p-4 dark:bg-emerald-500/10">
+              <p className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
+                <UserRoundCheck className="size-5" aria-hidden />
+                {tr("اتقفل وبقى عميل في السيستم", "Won — now a customer in the system")}{" "}
+                {lead.party_code ? `(${lead.party_code})` : ""}
+              </p>
+              {lead.party_id && (
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to="/new-booking"
+                    search={{ customer: lead.party_id }}
+                    className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                  >
+                    {tr("حجز جديد ليه", "New booking")}
+                  </Link>
+                  <Link
+                    to="/customer"
+                    search={{ id: lead.party_id }}
+                    className="inline-flex h-9 items-center rounded-xl border bg-card px-3 text-sm font-semibold"
+                  >
+                    {tr("افتح ملف العميل", "Open customer")}
+                  </Link>
+                </div>
+              )}
+            </div>
+          ) : mode ? (
+            <Composer
+              mode={mode}
+              lost={lead.stage === "lost"}
+              outcome={outcome}
+              onOutcome={pickOutcome}
+              note={note}
+              setNote={setNote}
+              next={next}
+              setNext={setNext}
+              reason={reason}
+              setReason={setReason}
+              hope={hope}
+              setHope={setHope}
+              error={error}
+              busy={log.isPending}
+              onSave={() => {
+                setError("");
+                if (mode === "call" && !outcome) {
+                  setError(tr("اختار نتيجة المكالمة", "Pick the call result"));
+                  return;
+                }
+                log.mutate(outcome ?? "note");
+              }}
+              onCancel={reset}
+            />
+          ) : (
+            lead.stage === "lost" && (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                {tr(
+                  "مقفول — لو رجع كلّمك سجّل المكالمة ويتفتح تاني.",
+                  "Closed — if he calls back, log the call and it reopens.",
+                )}
+              </p>
+            )
+          )}
+
+          {!won && (
+            <form
+              className="flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-sm"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addNote.mutate();
+              }}
+            >
+              <Textarea
+                ref={quickRef}
+                value={quick}
+                onChange={(e) => setQuick(e.target.value)}
+                rows={1}
+                maxLength={2000}
+                placeholder={tr("أضف ملاحظة…", "Add a note…")}
+                className="min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
+              />
+              <button
+                type="submit"
+                disabled={addNote.isPending || !quick.trim()}
+                aria-label={tr("سجّل الملاحظة", "Save note")}
+                className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"
+              >
+                {addNote.isPending ? (
+                  <LoaderCircle className="size-4 animate-spin" />
+                ) : (
+                  <Send className="size-4 rtl:-scale-x-100" />
+                )}
+              </button>
+            </form>
+          )}
+
+          <Timeline items={lead.activities} />
+        </main>
+      </div>
     </div>
   );
 }
 
-function Info({ k, v, ltr }: { k: string; v: string; ltr?: boolean }) {
+function ActionBtn({
+  icon: I,
+  primary,
+  on,
+  onClick,
+  children,
+}: {
+  icon: typeof Phone;
+  primary?: boolean;
+  on?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{k}</dt>
-      <dd className="truncate font-medium" dir={ltr ? "ltr" : undefined}>
-        {v}
-      </dd>
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition",
+        primary
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "border bg-card hover:border-primary/40",
+        on && !primary && "border-primary bg-primary/[0.06] text-primary",
+        on && primary && "ring-2 ring-primary/30",
+      )}
+    >
+      <I className="size-4" aria-hidden />
+      {children}
+    </button>
+  );
+}
+
+function Fact({ icon: I, value, ltr }: { icon: typeof Phone; value: string; ltr?: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-sm">
+      <I className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="truncate" dir={ltr ? "ltr" : undefined}>
+        {value}
+      </span>
     </div>
+  );
+}
+
+function Row({ k, icon: I, children }: { k: string; icon: typeof Phone; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,120px)_minmax(0,1fr)] items-center gap-2">
+      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <I className="size-3.5 shrink-0" aria-hidden />
+        {k}
+      </dt>
+      <dd className="min-w-0 font-medium">{children}</dd>
+    </div>
+  );
+}
+
+function LastWhen({ iso, outcome }: { iso: string; outcome: string }) {
+  const { lang, outcome: word } = useCrmText();
+  return (
+    <span className="block text-xs">
+      <span className="tabular-nums">{relDay(iso, lang)}</span>
+      <span className="block text-muted-foreground">{word(outcome)}</span>
+    </span>
+  );
+}
+
+function CreatedAt({ iso }: { iso: string }) {
+  const { lang } = useCrmText();
+  return <span className="text-xs tabular-nums">{stamp(iso, lang)}</span>;
+}
+
+function Composer(p: {
+  mode: Exclude<Mode, null>;
+  lost: boolean;
+  outcome: Outcome | null;
+  onOutcome: (o: Outcome) => void;
+  note: string;
+  setNote: (v: string) => void;
+  next: string;
+  setNext: (v: string) => void;
+  reason: string;
+  setReason: (v: string) => void;
+  hope: boolean | null;
+  setHope: (v: boolean | null) => void;
+  error: string;
+  busy: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const { tr, outcome: word } = useCrmText();
+  const o = p.outcome;
+  return (
+    <section className="space-y-4 rounded-2xl border border-primary/30 bg-orange-50/40 p-4 shadow-sm dark:bg-primary/[0.05]">
+      {p.mode === "call" ? (
+        <>
+          <div>
+            <p className="text-base font-bold">
+              {tr("المكالمة دي نتيجتها إيه؟", "What was the result of this call?")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {tr(
+                "النتيجة هي اللي بتنقل المرحلة: مهتم ← «مهتم»، بعتله عرض ← «عرض سعر»، مش مهتم ← «مقفول» أو «فيه أمل».",
+                "The result moves the stage: interested → «Interested», quote sent → «Quote», not interested → «Closed» or «Follow up later».",
+              )}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {OUTCOME_ORDER.map((k) => {
+              const I = ICON[k];
+              const on = o === k;
+              const t = TONE[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={p.busy}
+                  onClick={() => p.onOutcome(k)}
+                  className={cn(
+                    "relative flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 bg-card p-2.5 text-center text-xs font-semibold transition disabled:opacity-60",
+                    on ? cn(t.on, "shadow-md") : cn("border-border", t.hover),
+                    o && !on && "opacity-55",
+                  )}
+                >
+                  {on && <Check className="absolute end-1.5 top-1.5 size-3.5" aria-hidden />}
+                  <I className={cn("size-5", on ? "" : t.icon)} aria-hidden />
+                  {word(k)}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <p className="flex items-center gap-2 text-base font-bold">
+          <CalendarPlus className="size-5 text-primary" aria-hidden />
+          {tr("جدولة المتابعة الجاية", "Schedule the next follow-up")}
+        </p>
+      )}
+
+      {o === "not_interested" && (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold">{tr("ليه مش مهتم؟", "Why not interested?")}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {REASONS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => p.setReason(r)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs",
+                  p.reason === r
+                    ? "border-rose-500 bg-rose-500 text-white"
+                    : "bg-card hover:bg-muted",
+                )}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <Input
+            value={p.reason}
+            onChange={(e) => p.setReason(e.target.value)}
+            placeholder={tr("أو اكتب السبب", "Or type the reason")}
+            maxLength={300}
+            className="bg-card"
+          />
+          <p className="text-sm font-semibold">
+            {tr("فيه أمل نرجعله؟", "Hope to call back later?")}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                p.setHope(true);
+                if (!p.next) p.setNext(inHours(24 * 30));
+              }}
+              className={cn(
+                "rounded-xl border-2 p-2.5 text-sm",
+                p.hope === true
+                  ? "border-amber-500 bg-amber-500 font-semibold text-white"
+                  : "bg-card hover:bg-muted",
+              )}
+            >
+              {tr("أيوه — نكلمه تاني بعدين", "Yes — call again later")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                p.setHope(false);
+                p.setNext("");
+              }}
+              className={cn(
+                "rounded-xl border-2 p-2.5 text-sm",
+                p.hope === false
+                  ? "border-rose-600 bg-rose-600 font-semibold text-white"
+                  : "bg-card hover:bg-muted",
+              )}
+            >
+              {tr("لأ — يتقفل", "No — close it")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(p.mode === "schedule" || (o && needsNext(o, p.hope))) && (
+        <NextPicker value={p.next} onChange={p.setNext} />
+      )}
+      {o === "wrong_number" && (
+        <p className="text-xs text-muted-foreground">
+          {tr(
+            "الرقم الغلط بيتقفل ومش هيتفكرك بيه.",
+            "A wrong number closes the lead; no reminder.",
+          )}
+        </p>
+      )}
+      {o === "not_interested" && p.hope === false && (
+        <p className="text-xs text-muted-foreground">
+          {tr("هيتقفل ومش هيتفكرك بيه تاني.", "It will be closed with no reminder.")}
+        </p>
+      )}
+      {p.lost && p.mode === "call" && (
+        <p className="text-xs text-muted-foreground">
+          {tr(
+            "العميل مقفول — تسجيل مكالمة بيفتحه تاني.",
+            "This lead is closed — logging a call reopens it.",
+          )}
+        </p>
+      )}
+
+      {(p.mode === "schedule" || o) && (
+        <Textarea
+          value={p.note}
+          onChange={(e) => p.setNote(e.target.value)}
+          placeholder={
+            p.mode === "schedule"
+              ? tr("ملاحظة (اختياري)", "Note (optional)")
+              : tr("ملاحظة: اتكلمنا في إيه", "Note: what was discussed")
+          }
+          rows={2}
+          maxLength={2000}
+          className="bg-card"
+        />
+      )}
+      {p.error && <p className="text-sm text-bad">{p.error}</p>}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={p.busy}
+          onClick={p.onSave}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {p.busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+          {tr("سجّل", "Save")}
+        </button>
+        <button
+          type="button"
+          onClick={p.onCancel}
+          className="h-10 rounded-xl px-3 text-sm text-muted-foreground hover:text-foreground"
+        >
+          {tr("إلغاء", "Cancel")}
+        </button>
+      </div>
+    </section>
   );
 }
 
 function NextPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { tr, lang } = useCrmText();
   const [quick, setQuick] = useState("");
   const options: [string, number][] = [
-    ["بعد ساعة", 1],
-    ["بعد ساعتين", 2],
-    ["بكرة", 24],
-    ["بعد يومين", 48],
-    ["بعد أسبوع", 24 * 7],
-    ["بعد شهر", 24 * 30],
-    ["بعد 3 شهور", 24 * 90],
+    [tr("بعد ساعة", "In 1 hour"), 1],
+    [tr("بعد ساعتين", "In 2 hours"), 2],
+    [tr("بكرة", "Tomorrow"), 24],
+    [tr("بعد يومين", "In 2 days"), 48],
+    [tr("بعد أسبوع", "In a week"), 24 * 7],
+    [tr("بعد شهر", "In a month"), 24 * 30],
+    [tr("بعد 3 شهور", "In 3 months"), 24 * 90],
   ];
   return (
-    <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+    <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-50/60 p-3 dark:bg-amber-500/5">
       <p className="flex items-center gap-1.5 text-sm font-semibold">
-        <BellRing className="size-4 text-amber-600" />
-        نكلمه إمتى تاني؟
+        <BellRing className="size-4 text-amber-600" aria-hidden />
+        {tr("نكلمه إمتى تاني؟", "When to call again?")}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {options.map(([l, h]) => (
@@ -664,9 +976,7 @@ function NextPicker({ value, onChange }: { value: string; onChange: (v: string) 
             }}
             className={cn(
               "rounded-full border px-3 py-1 text-xs",
-              quick === l
-                ? "border-amber-500 bg-amber-500 text-white"
-                : "bg-background hover:bg-muted",
+              quick === l ? "border-amber-500 bg-amber-500 text-white" : "bg-card hover:bg-muted",
             )}
           >
             {l}
@@ -681,61 +991,140 @@ function NextPicker({ value, onChange }: { value: string; onChange: (v: string) 
           onChange(e.target.value);
         }}
         dir="ltr"
+        className="bg-card"
       />
       <p className="text-xs text-muted-foreground">
         {value
-          ? `السيستم هيفكّرك ${when(new Date(value).toISOString())}`
-          : "لازم تحدد ميعاد عشان السيستم يفكّرك"}
+          ? tr(
+              `السيستم هيفكّرك ${relDay(new Date(value).toISOString(), lang)}`,
+              `You will be reminded ${relDay(new Date(value).toISOString(), lang)}`,
+            )
+          : tr("لازم تحدد ميعاد عشان السيستم يفكّرك", "Pick a time so the system reminds you")}
       </p>
     </div>
   );
 }
 
-const KIND_TEXT: Record<Activity["kind"], string> = {
-  call: "مكالمة",
-  note: "ملاحظة",
-  stage: "تغيير المرحلة",
-  assign: "تحويل",
-  import: "اتضاف من شيت",
-  convert: "اتحول لعميل",
-  edit: "تعديل البيانات",
-};
+type Show = "all" | "call" | "note" | "other";
 
-function TimelineItem({ a }: { a: Activity }) {
+function Timeline({ items }: { items: Activity[] }) {
+  const { tr, lang, outcome, stage } = useCrmText();
+  const [show, setShow] = useState<Show>("all");
+  const KIND_TEXT: Record<Activity["kind"], string> = {
+    call: tr("مكالمة", "Call"),
+    note: tr("ملاحظة", "Note"),
+    stage: tr("تغيير المرحلة", "Stage change"),
+    assign: tr("تحويل", "Reassigned"),
+    import: tr("اتضاف من شيت", "Imported"),
+    convert: tr("اتحول لعميل", "Converted"),
+    edit: tr("تعديل البيانات", "Details edited"),
+  };
+  const list = items.filter(
+    (a) =>
+      show === "all" ||
+      (show === "other" ? a.kind !== "call" && a.kind !== "note" : a.kind === show),
+  );
+  const chips: [Show, string][] = [
+    ["all", tr("الكل", "All")],
+    ["call", tr("المكالمات", "Calls")],
+    ["note", tr("الملاحظات", "Notes")],
+    ["other", tr("التغييرات", "Changes")],
+  ];
   return (
-    <li className="relative rounded-xl border border-border/60 bg-card/60 p-3">
-      <span
-        className={cn(
-          "absolute -start-[1.62rem] top-4 size-2.5 rounded-full ring-4 ring-background",
-          a.kind === "convert" || a.outcome === "interested"
-            ? "bg-emerald-500"
-            : a.outcome === "not_interested" || a.outcome === "wrong_number"
-              ? "bg-rose-500"
-              : a.kind === "call"
-                ? "bg-primary"
-                : "bg-muted-foreground/50",
-        )}
-      />
-      <p className="text-sm">
-        <span className="font-semibold">
-          {a.kind === "call" ? (OUTCOME_LABEL[a.outcome] ?? "مكالمة") : KIND_TEXT[a.kind]}
-        </span>
-        {a.stage_to && a.stage_from !== a.stage_to && (
-          <span className="text-muted-foreground">
-            {" "}
-            ← {STAGE_LABEL[a.stage_to as keyof typeof STAGE_LABEL] ?? a.stage_to}
-          </span>
-        )}
-      </p>
-      {a.note && <p className="mt-0.5 whitespace-pre-line text-sm text-foreground/80">{a.note}</p>}
-      {a.next_call_at && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">
-          المكالمة الجاية: {when(a.next_call_at)}
+    <section className="rounded-2xl border bg-card shadow-sm">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <History className="size-4 text-primary" aria-hidden />
+          {tr("سجل النشاط والتواصل", "Activity history")}
+        </h3>
+        <div className="flex gap-1">
+          {chips.map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={show === k}
+              onClick={() => setShow(k)}
+              className={cn(
+                "rounded-full px-2.5 py-1 text-xs font-semibold",
+                show === k
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </header>
+      {list.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+          {tr("مفيش حاجة هنا لسه.", "Nothing here yet.")}
         </p>
+      ) : (
+        <ol className="space-y-1 p-3">
+          {list.map((a) => {
+            const I =
+              a.kind === "call"
+                ? (ICON[a.outcome as Outcome] ?? PhoneCall)
+                : a.kind === "note"
+                  ? NotebookPen
+                  : a.kind === "convert"
+                    ? Handshake
+                    : a.kind === "assign"
+                      ? UserRound
+                      : a.kind === "edit"
+                        ? Pencil
+                        : Sparkles;
+            const tone =
+              a.kind === "convert" || a.outcome === "interested"
+                ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15"
+                : a.outcome === "not_interested" || a.outcome === "wrong_number"
+                  ? "bg-rose-50 text-rose-600 dark:bg-rose-500/15"
+                  : a.kind === "call"
+                    ? "bg-orange-50 text-primary dark:bg-primary/15"
+                    : a.kind === "note"
+                      ? "bg-sky-50 text-sky-600 dark:bg-sky-500/15"
+                      : "bg-muted text-muted-foreground";
+            return (
+              <li key={a.id} className="flex gap-3 rounded-xl p-2 hover:bg-muted/40">
+                <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", tone)}>
+                  <I className="size-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="text-sm font-bold">
+                      {a.kind === "call" ? outcome(a.outcome) || KIND_TEXT.call : KIND_TEXT[a.kind]}
+                      {a.stage_to && a.stage_from !== a.stage_to && (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          ←{" "}
+                          {a.stage_to in STAGE_LABEL
+                            ? stage(a.stage_to as keyof typeof STAGE_LABEL)
+                            : a.stage_to}
+                        </span>
+                      )}
+                    </p>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {stamp(a.created_at, lang)}
+                    </span>
+                  </div>
+                  {a.note && (
+                    <p className="mt-0.5 whitespace-pre-line text-sm text-foreground/80">
+                      {a.note}
+                    </p>
+                  )}
+                  {a.next_call_at && (
+                    <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300">
+                      {tr("المكالمة الجاية:", "Next call:")} {relDay(a.next_call_at, lang)}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">{a.user_name ?? "—"}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
-      <p className="text-xs text-muted-foreground">
-        {a.user_name ?? "—"} · {when(a.created_at)}
-      </p>
-    </li>
+    </section>
   );
 }

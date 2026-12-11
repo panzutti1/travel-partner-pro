@@ -26,6 +26,11 @@ import {
   overview,
   shareOut,
   weeklyTrend,
+  periodStats,
+  avgConvertDays,
+  moveIntent,
+  sortBy,
+  rowProblems,
 } from "@/features/crm/model";
 
 const lead = (p: Partial<Lead>): Lead => ({
@@ -292,5 +297,66 @@ describe("crm redesign helpers (2026-12-11)", () => {
     const f = { ...EMPTY_FILTER, stage: "" as const };
     expect(filterLeads(ls, { ...f, due: "none" }, "me").map((l) => l.id)).toEqual(["none"]);
     expect(filterLeads(ls, { ...f, due: "upcoming" }, "me").map((l) => l.id)).toEqual(["up"]);
+  });
+});
+
+describe("crm reference look helpers (2026-12-11, second pass)", () => {
+  const now = new Date("2026-12-11T10:00:00Z");
+  it("period stats: added / won in the period vs before; no badge without a period before", () => {
+    const ls = [
+      lead({ id: "a", created_at: "2026-12-05T10:00:00Z" }),
+      lead({
+        id: "b",
+        created_at: "2026-12-01T10:00:00Z",
+        stage: "won",
+        won_at: "2026-12-10T10:00:00Z",
+      }),
+      lead({ id: "c", created_at: "2026-11-28T10:00:00Z" }),
+    ];
+    const p = periodStats(ls, 7, now);
+    expect(p).toMatchObject({ added: 1, addedPrev: 2, won: 1, wonPrev: 0 });
+    expect(p.addedChange).toBe(-50);
+    expect(p.wonChange).toBeNull();
+  });
+  it("average days to convert, won leads only", () => {
+    expect(
+      avgConvertDays([
+        lead({ stage: "won", created_at: "2026-12-01T00:00:00Z", won_at: "2026-12-04T00:00:00Z" }),
+        lead({}),
+      ]),
+    ).toBe(3);
+    expect(avgConvertDays([lead({})])).toBeNull();
+  });
+  it("a pipeline move maps to the server's own actions", () => {
+    expect(moveIntent("new", "interested")).toEqual({ kind: "call", outcome: "interested" });
+    expect(moveIntent("contacted", "quote")).toEqual({ kind: "call", outcome: "quote_sent" });
+    expect(moveIntent("quote", "won")).toEqual({ kind: "convert" });
+    expect(moveIntent("new", "won")).toBeNull();
+    expect(moveIntent("interested", "new")).toBeNull();
+    expect(moveIntent("won", "lost")).toBeNull();
+    expect(moveIntent("new", "lost")).toEqual({ kind: "call", outcome: "not_interested" });
+  });
+  it("sorts by name and next call", () => {
+    const ls = [
+      lead({ id: "b", company: "ب", next_call_at: "2026-12-12T09:00:00Z" }),
+      lead({ id: "a", company: "أ" }),
+    ];
+    expect(sortBy(ls, "name", false).map((l) => l.id)).toEqual(["a", "b"]);
+    expect(sortBy(ls, "next", false).map((l) => l.id)).toEqual(["b", "a"]);
+  });
+  it("row problems say why a row is left out", () => {
+    const t = [
+      ["الاسم", "التليفون"],
+      ["شركة", "01000000000"],
+      ["", "0100"],
+      ["هيئة", ""],
+      ["جهة", "123"],
+      ["", ""],
+    ];
+    expect(rowProblems(t, 0, ["company", "phone"]).map((x) => [x.row, x.reason])).toEqual([
+      [3, "no_name"],
+      [4, "no_phone"],
+      [5, "short_phone"],
+    ]);
   });
 });

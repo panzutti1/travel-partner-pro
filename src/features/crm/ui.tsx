@@ -15,6 +15,8 @@ import {
   PhoneCall,
   Sparkles,
   Star,
+  TrendingDown,
+  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -25,7 +27,6 @@ import {
   OUTCOME_EN,
   OUTCOME_LABEL,
   STAGE_EN,
-  STAGE_LABEL,
   dueState,
   type Lead,
   type LeadKind,
@@ -40,12 +41,24 @@ export function useCrmText() {
     lang,
     tr,
     dir: (en ? "ltr" : "rtl") as "ltr" | "rtl",
-    stage: (s: Stage) => (en ? STAGE_EN[s] : STAGE_LABEL[s]),
+    stage: (s: Stage) => (en ? STAGE_EN[s] : STAGE_AR[s]),
     outcome: (o: string) => (en ? (OUTCOME_EN[o] ?? o) : (OUTCOME_LABEL[o] ?? o)),
     kind: (k: LeadKind) => (en ? KIND_EN[k] : KIND_LABEL[k]),
     num: (n: number) => n.toLocaleString("en-US"),
   };
 }
+
+/** The stage words on the CRM screens (owner's reference 2026-12-11); the stored values and the other pages'
+ * words (`STAGE_LABEL`, staff report) are unchanged. */
+export const STAGE_AR: Record<Stage, string> = {
+  new: "جديد",
+  contacted: "تم التواصل",
+  interested: "مهتم",
+  quote: "عرض سعر",
+  later: "متابعة لاحقة",
+  won: "تم التحويل",
+  lost: "مغلق",
+};
 
 /** Each stage's colour, icon and soft surface (badges, pipeline headers, chart). */
 export const STAGE_LOOK: Record<
@@ -54,11 +67,11 @@ export const STAGE_LOOK: Record<
 > = {
   new: {
     badge:
-      "bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
-    soft: "bg-sky-50 dark:bg-sky-500/10",
-    text: "text-sky-700 dark:text-sky-300",
-    dot: "bg-sky-500",
-    hex: "#0ea5e9",
+      "bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/30",
+    soft: "bg-orange-50 dark:bg-orange-500/10",
+    text: "text-orange-700 dark:text-orange-300",
+    dot: "bg-orange-500",
+    hex: "#f97316",
     icon: Sparkles,
   },
   contacted: {
@@ -81,11 +94,11 @@ export const STAGE_LOOK: Record<
   },
   quote: {
     badge:
-      "bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/30",
-    soft: "bg-orange-50 dark:bg-orange-500/10",
-    text: "text-orange-700 dark:text-orange-300",
-    dot: "bg-orange-500",
-    hex: "#f97316",
+      "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:ring-fuchsia-500/30",
+    soft: "bg-fuchsia-50 dark:bg-fuchsia-500/10",
+    text: "text-fuchsia-700 dark:text-fuchsia-300",
+    dot: "bg-fuchsia-500",
+    hex: "#d946ef",
     icon: FileText,
   },
   later: {
@@ -307,6 +320,8 @@ export function Kpi({
   icon: Icon,
   tone,
   sub,
+  change,
+  compact,
   on,
   onClick,
 }: {
@@ -315,6 +330,10 @@ export function Kpi({
   icon: LucideIcon;
   tone: Tone;
   sub?: string | undefined;
+  /** % change vs the period before — only pass a real one (null = no badge) */
+  change?: number | null | undefined;
+  /** smaller card for a row of eight (the dashboard) */
+  compact?: boolean | undefined;
   on?: boolean | undefined;
   onClick?: (() => void) | undefined;
 }) {
@@ -322,20 +341,40 @@ export function Kpi({
     <>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-sm font-bold leading-snug">{title}</div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums sm:text-[1.7rem]">
+          <div className={cn("font-bold leading-snug", compact ? "text-xs" : "text-sm")}>
+            {title}
+          </div>
+          <div
+            dir={typeof value === "number" || /^[\d.,%—\s+-]+$/.test(value) ? "ltr" : undefined}
+            className={cn(
+              "mt-2 font-extrabold tabular-nums rtl:text-right",
+              compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-[1.7rem]",
+            )}
+          >
             {typeof value === "number" ? value.toLocaleString("en-US") : value}
           </div>
         </div>
-        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", TONES[tone])}>
-          <Icon className="size-5" aria-hidden />
+        <span
+          className={cn(
+            "grid shrink-0 place-items-center rounded-xl",
+            compact ? "size-8" : "size-10",
+            TONES[tone],
+          )}
+        >
+          <Icon className={compact ? "size-4" : "size-5"} aria-hidden />
         </span>
       </div>
-      {sub && <div className="text-xs leading-snug text-muted-foreground">{sub}</div>}
+      {(sub || (change !== undefined && change !== null)) && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs leading-snug text-muted-foreground">
+          {change !== undefined && change !== null && <Change pct={change} />}
+          {sub}
+        </div>
+      )}
     </>
   );
   const cls = cn(
-    "flex min-h-[112px] min-w-0 flex-col justify-between gap-2 rounded-2xl border bg-card p-4 text-start shadow-sm transition-colors",
+    "flex min-w-0 flex-col justify-between gap-2 rounded-2xl border bg-card text-start shadow-sm transition-colors",
+    compact ? "min-h-[96px] p-3" : "min-h-[104px] p-4",
     on
       ? "border-primary/70 bg-primary/[0.04] ring-1 ring-primary/20"
       : onClick && "hover:border-primary/40",
@@ -346,6 +385,27 @@ export function Kpi({
     </button>
   ) : (
     <div className={cls}>{body}</div>
+  );
+}
+
+/** «↗ +12%» / «↘ −8%» */
+export function Change({ pct }: { pct: number }) {
+  const up = pct >= 0;
+  const I = up ? TrendingUp : TrendingDown;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums",
+        up
+          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+          : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+      )}
+      dir="ltr"
+    >
+      <I className="size-3" aria-hidden />
+      {up ? "+" : "−"}
+      {Math.abs(pct)}%
+    </span>
   );
 }
 

@@ -20,7 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ErrorBox, Loading } from "@/components/app/ui";
 import { crmKeys, leadsQuery } from "./api";
-import { EMPTY_FILTER, type LeadFilter } from "./model";
+import { EMPTY_FILTER, type LeadFilter, type MoveIntent } from "./model";
 import { LeadPanel } from "./LeadPanel";
 import { LeadForm } from "./LeadForm";
 import { ImportDialog } from "./ImportDialog";
@@ -53,7 +53,13 @@ export function CrmPage({
   const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState<string[] | null>(null);
   const [filter, setFilter] = useState<LeadFilter>(EMPTY_FILTER);
+  /** a pipeline move: open the lead with the matching action ready */
+  const [intent, setIntent] = useState<MoveIntent | null>(null);
   const d = q.data;
+  const openLead = (id: string | undefined, i: MoveIntent | null = null) => {
+    setIntent(i);
+    onOpen(id);
+  };
 
   /** a card on another view opens the list with its filter */
   const showList = (p: Partial<LeadFilter>) => {
@@ -69,24 +75,62 @@ export function CrmPage({
     ["report", tr("التقارير", "Reports"), BarChart3],
   ];
 
+  const [title, subtitle, TitleIcon] = (
+    {
+      overview: [
+        tr("لوحة العملاء المحتملين", "Leads dashboard"),
+        tr(
+          "نظرة عامة على أداء المبيعات وتحويل العملاء المحتملين.",
+          "An overview of sales and lead conversion.",
+        ),
+        LayoutDashboard,
+      ],
+      list: [
+        tr("العملاء المحتملين", "Sales leads"),
+        tr(
+          "إدارة وتتبع العملاء المحتملين وتحويلهم إلى عملاء فعليين.",
+          "Track your leads and turn them into real customers.",
+        ),
+        UsersRound,
+      ],
+      pipeline: [
+        tr("مراحل البيع (Pipeline)", "Sales pipeline"),
+        tr(
+          "تابع تقدّم العملاء المحتملين عبر مراحل البيع حتى التحويل.",
+          "Follow each lead through the sales stages to conversion.",
+        ),
+        KanbanSquare,
+      ],
+      followups: [
+        tr("المتابعات", "Follow-ups"),
+        tr(
+          "المكالمات المطلوبة النهارده والمتأخرة والجاية.",
+          "Calls due today, overdue and coming up.",
+        ),
+        CalendarClock,
+      ],
+      report: [
+        tr("التقارير والأداء", "Reports & performance"),
+        tr(
+          "تحليل أداء المبيعات ومصادر العملاء ومعدل التحويل.",
+          "Sales performance, lead sources and conversion.",
+        ),
+        BarChart3,
+      ],
+    } as const
+  )[tab];
+
   return (
     <div dir={dir} className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-primary dark:bg-primary/15">
-              <UsersRound className="size-5" aria-hidden />
+              <TitleIcon className="size-5" aria-hidden />
             </span>
-            <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
-              {tr("العملاء المحتملين", "Sales leads")}
-            </h1>
+            <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">{title}</h1>
           </div>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {tr(
-              "إدارة وتتبع العملاء المحتملين وتحويلهم إلى عملاء فعليين.",
-              "Track your leads and turn them into real customers.",
-            )}
-          </p>
+          <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -162,19 +206,19 @@ export function CrmPage({
       ) : !d ? (
         <Loading label={tr("جارٍ التحميل", "Loading")} />
       ) : tab === "overview" ? (
-        <Overview data={d} onOpen={onOpen} onShow={showList} onTab={onTab} />
+        <Overview data={d} onOpen={openLead} onShow={showList} onTab={onTab} />
       ) : tab === "pipeline" ? (
-        <Pipeline data={d} onOpen={onOpen} />
+        <Pipeline data={d} onOpen={openLead} />
       ) : tab === "followups" ? (
-        <FollowUps data={d} onOpen={onOpen} />
+        <FollowUps data={d} onOpen={openLead} />
       ) : tab === "report" ? (
-        <ReportView canManage={d.can_manage} />
+        <ReportView data={d} />
       ) : (
         <LeadsList
           data={d}
           filter={filter}
           onFilter={setFilter}
-          onOpen={onOpen}
+          onOpen={openLead}
           onDistribute={(ids) => setSharing(ids)}
         />
       )}
@@ -185,7 +229,8 @@ export function CrmPage({
           canManage={d.can_manage}
           staff={d.staff}
           sources={d.leads}
-          onClose={() => onOpen(undefined)}
+          intent={intent}
+          onClose={() => openLead(undefined)}
         />
       )}
       {adding && d && (
@@ -196,7 +241,7 @@ export function CrmPage({
           me={d.me}
           sources={d.leads}
           onClose={() => setAdding(false)}
-          onSaved={(id) => onOpen(id)}
+          onSaved={(id) => openLead(id)}
         />
       )}
       {importing && d && (

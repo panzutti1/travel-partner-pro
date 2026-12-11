@@ -2,7 +2,7 @@
 // how to reach him on one side, the work on the other — log a call (one tap per result; «مش مهتم» with a reason
 // and «فيه أمل نرجعله؟»), add a note, schedule the next call, convert a won deal into a customer — and the whole
 // history under it. Every action is a crm_* RPC; the stage moves only on the server (crm_log / crm_convert).
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -43,6 +43,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
@@ -55,10 +58,13 @@ import {
   type Activity,
   type Lead,
   type LeadDetail,
+  moveIntent,
+  type MoveIntent,
   type Outcome,
+  type Stage,
 } from "./model";
 import { LeadForm } from "./LeadForm";
-import { NextChip, Owner, StageBadge, relDay, stamp, telHref, useCrmText } from "./ui";
+import { NextChip, Owner, STAGE_LOOK, StageBadge, relDay, stamp, telHref, useCrmText } from "./ui";
 
 const ICON: Record<Outcome, typeof Phone> = {
   interested: ThumbsUp,
@@ -170,12 +176,15 @@ export function LeadPanel({
   canManage,
   staff,
   sources,
+  intent = null,
   onClose,
 }: {
   id: string;
   canManage: boolean;
   staff: { id: string; name: string }[];
   sources?: readonly Pick<Lead, "source">[];
+  /** opened from a pipeline move: that action is ready (nothing saved until confirmed) */
+  intent?: MoveIntent | null;
   onClose: () => void;
 }) {
   const { tr, dir } = useCrmText();
@@ -186,7 +195,7 @@ export function LeadPanel({
       <SheetContent
         side="right"
         dir={dir}
-        className="w-full overflow-y-auto bg-background p-0 sm:max-w-[980px]"
+        className="w-full overflow-y-auto bg-background p-0 sm:max-w-[1180px]"
       >
         {q.error ? (
           <div className="p-6">
@@ -202,6 +211,7 @@ export function LeadPanel({
             lead={q.data}
             canManage={canManage}
             staff={staff}
+            intent={intent}
             onEdit={() => setEdit(true)}
           />
         )}
@@ -223,14 +233,16 @@ function Body({
   lead,
   canManage,
   staff,
+  intent,
   onEdit,
 }: {
   lead: LeadDetail;
   canManage: boolean;
   staff: { id: string; name: string }[];
+  intent: MoveIntent | null;
   onEdit: () => void;
 }) {
-  const { tr, kind, outcome: outcomeWord } = useCrmText();
+  const { tr, kind, outcome: outcomeWord, stage: stageWord } = useCrmText();
   const qc = useQueryClient();
   const [mode, setMode] = useState<Mode>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -368,6 +380,29 @@ function Body({
     setMode("schedule");
     setNext(inHours(24));
   };
+  const [confirming, setConfirming] = useState(false);
+  const [view, setView] = useState<"activity" | "data">("activity");
+  /** a pipeline move (or the stage menu) = the matching action, ready to confirm */
+  const apply = (i: MoveIntent | null) => {
+    if (!i) return;
+    setView("activity");
+    if (i.kind === "convert") {
+      reset();
+      setConfirming(true);
+    } else {
+      setConfirming(false);
+      startCall(i.outcome);
+    }
+  };
+  useEffect(() => {
+    apply(intent);
+    // only when a new move arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent]);
+  const stageTo = (to: Stage) => {
+    const i = moveIntent(lead.stage, to);
+    if (i) apply(i);
+  };
 
   const phones = [lead.phone, lead.phone2].filter(Boolean);
   const place = [lead.city, lead.address].filter(Boolean).join(" — ");
@@ -388,9 +423,13 @@ function Body({
               {lead.company}
             </SheetTitle>
             <SheetDescription className="mt-0.5">
-              {[kind(lead.kind), [lead.contact_name, lead.contact_job].filter(Boolean).join(" — ")]
+              {[
+                won ? tr("عميل", "Customer") : tr("عميل محتمل", "Lead"),
+                kind(lead.kind),
+                [lead.contact_name, lead.contact_job].filter(Boolean).join(" — "),
+              ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(" • ")}
             </SheetDescription>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <StageBadge stage={lead.stage} />
@@ -425,7 +464,11 @@ function Body({
             <button
               type="button"
               disabled={convert.isPending}
-              onClick={() => convert.mutate()}
+              onClick={() => {
+                reset();
+                setView("activity");
+                setConfirming(true);
+              }}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {convert.isPending ? (
@@ -433,7 +476,7 @@ function Body({
               ) : (
                 <Handshake className="size-4" aria-hidden />
               )}
-              {tr("وافق — حوّله لعميل", "Won — convert to customer")}
+              {tr("تحويل إلى عميل", "Convert to customer")}
             </button>
           )}
           <DropdownMenu>
@@ -451,9 +494,39 @@ function Body({
                 <Pencil className="size-4" /> {tr("تعديل البيانات", "Edit details")}
               </DropdownMenuItem>
               {!won && (
-                <DropdownMenuItem onSelect={() => startCall("not_interested")}>
-                  <ThumbsDown className="size-4 text-rose-600" /> {tr("مش مهتم", "Not interested")}
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem onSelect={() => startCall("interested")}>
+                    <ThumbsUp className="size-4 text-emerald-600" />{" "}
+                    {tr("علّمه مؤهل (مهتم)", "Mark as qualified")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Sparkles className="size-4 text-primary" />{" "}
+                      {tr("غيّر المرحلة", "Change stage")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {(
+                        ["contacted", "interested", "quote", "later", "won", "lost"] as Stage[]
+                      ).map((s) => (
+                        <DropdownMenuItem
+                          key={s}
+                          disabled={!moveIntent(lead.stage, s)}
+                          onSelect={() => stageTo(s)}
+                        >
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: STAGE_LOOK[s].hex }}
+                          />
+                          {stageWord(s)}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuItem onSelect={() => startCall("not_interested")}>
+                    <ThumbsDown className="size-4 text-rose-600" />{" "}
+                    {tr("مش مهتم", "Not interested")}
+                  </DropdownMenuItem>
+                </>
               )}
               <DropdownMenuItem asChild>
                 <a href={waLink(lead.phone)} target="_blank" rel="noreferrer">
@@ -465,61 +538,10 @@ function Body({
         </div>
       </header>
 
-      <div className="grid min-w-0 flex-1 gap-4 p-4 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="min-w-0 space-y-4">
-          <section className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
-            <h3 className="text-sm font-bold">{tr("بيانات التواصل", "Contact")}</h3>
-            {phones.map((p) => (
-              <div key={p} className="flex items-center justify-between gap-2">
-                <a
-                  href={telHref(p)}
-                  className="flex min-w-0 items-center gap-2 text-sm font-semibold tabular-nums hover:text-primary"
-                  dir="ltr"
-                >
-                  <Phone className="size-4 shrink-0 text-primary" aria-hidden />
-                  <span className="truncate">{p}</span>
-                </a>
-                <span className="flex shrink-0 items-center gap-1">
-                  <a
-                    href={waLink(p)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={tr("واتساب", "WhatsApp")}
-                    className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-500/15"
-                  >
-                    <MessageCircle className="size-4" />
-                  </a>
-                  <a
-                    href={telHref(p)}
-                    title={tr("اتصال", "Call")}
-                    className="grid size-8 place-items-center rounded-lg bg-orange-50 text-primary hover:bg-orange-100 dark:bg-primary/15"
-                  >
-                    <Phone className="size-4" />
-                  </a>
-                  <button
-                    type="button"
-                    title={tr("نسخ الرقم", "Copy number")}
-                    className="grid size-8 place-items-center rounded-lg hover:bg-muted"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(p).then(
-                        () => toast.success(tr("اتنسخ الرقم", "Number copied")),
-                        () => undefined,
-                      );
-                    }}
-                  >
-                    <Copy className="size-4" />
-                  </button>
-                </span>
-              </div>
-            ))}
-            {lead.email && <Fact icon={Mail} ltr value={lead.email} />}
-            {place && <Fact icon={MapPin} value={place} />}
-          </section>
-
+      <div className="grid min-w-0 flex-1 gap-4 p-4 sm:p-6 xl:grid-cols-[260px_minmax(0,1fr)_310px]">
+        <aside className="order-2 min-w-0 space-y-4 xl:order-1">
           <section className="rounded-2xl border bg-card p-4 shadow-sm">
-            <h3 className="mb-3 text-sm font-bold">
-              {tr("تفاصيل العميل المحتمل", "Lead details")}
-            </h3>
+            <h3 className="mb-3 text-sm font-bold">{tr("ملخص الفرصة", "Opportunity")}</h3>
             <dl className="space-y-2.5 text-sm">
               <Row k={tr("المصدر", "Source")} icon={Tag}>
                 {lead.source || (
@@ -578,7 +600,54 @@ function Body({
           </section>
         </aside>
 
-        <main className="min-w-0 space-y-4">
+        <main className="order-3 min-w-0 space-y-4 xl:order-2">
+          {confirming && !won && (
+            <div className="space-y-3 rounded-2xl border border-emerald-500/50 bg-emerald-50 p-4 dark:bg-emerald-500/10">
+              <p className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300">
+                <Handshake className="size-5" aria-hidden />
+                {tr(
+                  `تحويل «${lead.company}» إلى عميل؟`,
+                  `Convert «${lead.company}» to a customer?`,
+                )}
+              </p>
+              <p className="text-sm text-emerald-900/80 dark:text-emerald-200/80">
+                {tr(
+                  "هيتعمل عميل في السيستم ببيانات العميل المحتمل (نفس «عميل جديد»)، ولو فيه عميل بنفس الاسم أو الرقم هيترَبط بيه من غير تكرار. سجل المكالمات بيفضل زي ما هو.",
+                  "A customer is created in the system from this lead (same as «New customer»); an existing customer with the same name or phone is linked instead, never duplicated. The call history stays.",
+                )}
+              </p>
+              <Textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={2}
+                maxLength={2000}
+                placeholder={tr("ملاحظة (اختياري)", "Note (optional)")}
+                className="bg-card"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={convert.isPending}
+                  onClick={() => convert.mutate()}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {convert.isPending ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Check className="size-4" aria-hidden />
+                  )}
+                  {tr("أكّد التحويل", "Confirm conversion")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  className="h-10 rounded-xl px-3 text-sm text-muted-foreground hover:text-foreground"
+                >
+                  {tr("إلغاء", "Cancel")}
+                </button>
+              </div>
+            </div>
+          )}
           {won ? (
             <div className="space-y-3 rounded-2xl border border-emerald-500/40 bg-emerald-50 p-4 dark:bg-emerald-500/10">
               <p className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
@@ -642,40 +711,122 @@ function Body({
             )
           )}
 
-          {!won && (
-            <form
-              className="flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-sm"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addNote.mutate();
-              }}
-            >
-              <Textarea
-                ref={quickRef}
-                value={quick}
-                onChange={(e) => setQuick(e.target.value)}
-                rows={1}
-                maxLength={2000}
-                placeholder={tr("أضف ملاحظة…", "Add a note…")}
-                className="min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
-              />
-              <button
-                type="submit"
-                disabled={addNote.isPending || !quick.trim()}
-                aria-label={tr("سجّل الملاحظة", "Save note")}
-                className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"
-              >
-                {addNote.isPending ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  <Send className="size-4 rtl:-scale-x-100" />
+          <section className="rounded-2xl border bg-card shadow-sm">
+            <div role="tablist" className="flex gap-1 border-b px-3">
+              {(
+                [
+                  ["activity", tr("النشاط والتواصل", "Activity")],
+                  ["data", tr("البيانات", "Details")],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === k}
+                  onClick={() => setView(k)}
+                  className={cn(
+                    "-mb-px border-b-2 px-3 py-3 text-sm font-semibold",
+                    view === k
+                      ? "border-primary text-primary"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            {view === "data" ? (
+              <DataList lead={lead} />
+            ) : (
+              <div className="space-y-3 p-3">
+                <Timeline items={lead.activities} />
+                {!won && (
+                  <form
+                    className="flex items-end gap-2 rounded-2xl border bg-muted/30 p-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      addNote.mutate();
+                    }}
+                  >
+                    <Textarea
+                      ref={quickRef}
+                      value={quick}
+                      onChange={(e) => setQuick(e.target.value)}
+                      rows={1}
+                      maxLength={2000}
+                      placeholder={tr("أضف ملاحظة…", "Add a note…")}
+                      className="min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
+                    />
+                    <button
+                      type="submit"
+                      disabled={addNote.isPending || !quick.trim()}
+                      aria-label={tr("سجّل الملاحظة", "Save note")}
+                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"
+                    >
+                      {addNote.isPending ? (
+                        <LoaderCircle className="size-4 animate-spin" />
+                      ) : (
+                        <Send className="size-4 rtl:-scale-x-100" />
+                      )}
+                    </button>
+                  </form>
                 )}
-              </button>
-            </form>
-          )}
-
-          <Timeline items={lead.activities} />
+              </div>
+            )}
+          </section>
         </main>
+
+        <aside className="order-1 min-w-0 space-y-4 xl:order-3">
+          <section className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
+            <h3 className="text-sm font-bold">{tr("معلومات العميل", "Contact info")}</h3>
+            {phones.map((p) => (
+              <div key={p} className="flex items-center justify-between gap-2">
+                <a
+                  href={telHref(p)}
+                  className="flex min-w-0 items-center gap-2 text-sm font-semibold tabular-nums hover:text-primary"
+                  dir="ltr"
+                >
+                  <Phone className="size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="truncate">{p}</span>
+                </a>
+                <span className="flex shrink-0 items-center gap-1">
+                  <a
+                    href={waLink(p)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={tr("واتساب", "WhatsApp")}
+                    className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-500/15"
+                  >
+                    <MessageCircle className="size-4" />
+                  </a>
+                  <a
+                    href={telHref(p)}
+                    title={tr("اتصال", "Call")}
+                    className="grid size-8 place-items-center rounded-lg bg-orange-50 text-primary hover:bg-orange-100 dark:bg-primary/15"
+                  >
+                    <Phone className="size-4" />
+                  </a>
+                  <button
+                    type="button"
+                    title={tr("نسخ الرقم", "Copy number")}
+                    className="grid size-8 place-items-center rounded-lg hover:bg-muted"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(p).then(
+                        () => toast.success(tr("اتنسخ الرقم", "Number copied")),
+                        () => undefined,
+                      );
+                    }}
+                  >
+                    <Copy className="size-4" />
+                  </button>
+                </span>
+              </div>
+            ))}
+            {lead.email && <Fact icon={Mail} ltr value={lead.email} />}
+            {place && <Fact icon={MapPin} value={place} />}
+          </section>
+        </aside>
       </div>
     </div>
   );
@@ -727,12 +878,12 @@ function Fact({ icon: I, value, ltr }: { icon: typeof Phone; value: string; ltr?
 
 function Row({ k, icon: I, children }: { k: string; icon: typeof Phone; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,120px)_minmax(0,1fr)] items-center gap-2">
+    <div className="min-w-0">
       <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <I className="size-3.5 shrink-0" aria-hidden />
         {k}
       </dt>
-      <dd className="min-w-0 font-medium">{children}</dd>
+      <dd className="mt-0.5 min-w-0 font-medium">{children}</dd>
     </div>
   );
 }
@@ -1031,8 +1182,8 @@ function Timeline({ items }: { items: Activity[] }) {
     ["other", tr("التغييرات", "Changes")],
   ];
   return (
-    <section className="rounded-2xl border bg-card shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+    <section>
+      <header className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <History className="size-4 text-primary" aria-hidden />
           {tr("سجل النشاط والتواصل", "Activity history")}
@@ -1126,5 +1277,39 @@ function Timeline({ items }: { items: Activity[] }) {
         </ol>
       )}
     </section>
+  );
+}
+
+function DataList({ lead }: { lead: LeadDetail }) {
+  const { tr, kind, lang } = useCrmText();
+  const rows: [string, string][] = [
+    [tr("الاسم / الجهة", "Name / company"), lead.company],
+    [tr("النوع", "Type"), kind(lead.kind)],
+    [tr("المسؤول", "Contact"), lead.contact_name],
+    [tr("وظيفته", "Job title"), lead.contact_job],
+    [tr("التليفون", "Phone"), lead.phone],
+    [tr("تليفون تاني", "Second phone"), lead.phone2],
+    [tr("الإيميل", "Email"), lead.email],
+    [tr("المدينة", "City"), lead.city],
+    [tr("العنوان", "Address"), lead.address],
+    [tr("المصدر", "Source"), lead.source],
+    [tr("مهتم بإيه", "Interested in"), lead.interest],
+    [tr("ملاحظات", "Notes"), lead.notes],
+    [tr("الموظف المسؤول", "Owner"), lead.owner_name ?? ""],
+    [tr("كود العميل", "Customer code"), lead.party_code ?? ""],
+    [tr("اتضاف", "Added"), stamp(lead.created_at, lang)],
+    [tr("آخر تعديل", "Last change"), stamp(lead.updated_at, lang)],
+  ];
+  return (
+    <dl className="grid gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-2">
+      {rows.map(([k, v]) => (
+        <div key={k} className="min-w-0">
+          <dt className="text-xs text-muted-foreground">{k}</dt>
+          <dd className="whitespace-pre-line break-words font-medium">
+            {v || <span className="text-muted-foreground">—</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

@@ -1,7 +1,8 @@
-// «استيراد Excel» (owner 2026-11-21; guided steps 2026-12-11): any Excel / CSV list → 1 upload → 2 say what each
-// column is (guessed from the titles) and see the first rows → 3 checks before sending: missing / short phones,
-// numbers already in the list, the same number twice in the file, close company names → 4 source + who gets
-// them → `crm_import`. The checks are a preview only: the server stays the judge (same phone = skipped).
+// «استيراد بيانات العملاء المحتملين» (owner 2026-11-21; five steps after the owner's reference 2026-12-11):
+// 1 upload → 2 map the system fields to the sheet's columns (guessed from the titles) beside a live preview →
+// 3 review: rows left out and why, numbers already listed, repeated in the file, close company names →
+// 4 source + employees → 5 confirm, then the server's summary. The checks are a preview only: `crm_import`
+// stays the judge (same phone = skipped, short phone = refused).
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,6 +31,7 @@ import {
   checkImport,
   findHeaderRow,
   guessSheetColumns,
+  rowProblems,
   sheetRows,
   sources as sourceList,
   type Lead,
@@ -38,7 +40,21 @@ import {
 import { Avatar, useCrmText } from "./ui";
 
 type Result = { added: number; skipped: number; bad: number; duplicates: string[] };
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3 | 4 | 5;
+
+const FIELD_EN: Record<SheetField, string> = {
+  company: "Company / person name",
+  phone: "Phone",
+  contact_name: "Contact name",
+  contact_job: "Contact job",
+  phone2: "Second phone",
+  email: "Email",
+  city: "City",
+  address: "Address",
+  interest: "Interested in",
+  notes: "Notes",
+  kind: "Type (company / authority / person)",
+};
 
 export function ImportDialog({
   canManage,
@@ -51,7 +67,7 @@ export function ImportDialog({
   known: readonly Lead[];
   onClose: () => void;
 }) {
-  const { tr, num } = useCrmText();
+  const { tr, num, lang } = useCrmText();
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState("");
@@ -66,26 +82,33 @@ export function ImportDialog({
   const [drag, setDrag] = useState(false);
 
   const head = table[header] ?? [];
-  const dataRows = Math.max(0, table.length - header - 1);
+  const dataRows = useMemo(
+    () => table.slice(header + 1).filter((r) => r.some((c) => (c ?? "").trim())).length,
+    [table, header],
+  );
   const rows = useMemo(
     () => (table.length ? sheetRows(table, header, cols) : []),
     [table, header, cols],
   );
   const check = useMemo(() => checkImport(rows, known), [rows, known]);
+  const problems = useMemo(
+    () => (table.length ? rowProblems(table, header, cols) : []),
+    [table, header, cols],
+  );
   const knownSources = useMemo(() => sourceList(known), [known]);
-  const fieldLabel = (k: SheetField) => SHEET_FIELDS.find(([f]) => f === k)?.[1] ?? k;
-  const sample = (i: number) =>
-    table
-      .slice(header + 1)
-      .map((r) => r[i] ?? "")
-      .filter(Boolean)
-      .slice(0, 2)
-      .join(" · ");
+  const label = (k: SheetField) =>
+    lang === "en" ? FIELD_EN[k] : (SHEET_FIELDS.find(([f]) => f === k)?.[1] ?? k);
   const missing = !cols.includes("company")
-    ? tr("اسم الشركة", "company name")
+    ? label("company")
     : !cols.includes("phone")
-      ? tr("التليفون", "phone")
+      ? label("phone")
       : "";
+  const perOwner = owners.length ? Math.ceil(check.ready / owners.length) : 0;
+  const reasonText = {
+    no_name: tr("مفيش اسم", "No name"),
+    no_phone: tr("مفيش رقم", "No phone"),
+    short_phone: tr("الرقم أقل من 7 أرقام", "Phone under 7 digits"),
+  } as const;
 
   async function pick(f: File) {
     setError("");
@@ -107,6 +130,10 @@ export function ImportDialog({
     }
   }
 
+  /** system field → sheet column (each column used once) */
+  const mapField = (field: SheetField, col: number) =>
+    setCols((c) => c.map((x, j) => (j === col ? field : x === field ? "" : x)));
+
   const run = useMutation({
     mutationFn: () => {
       if (missing) throw new Error(tr(`حدد عمود «${missing}»`, `Choose the «${missing}» column`));
@@ -126,18 +153,24 @@ export function ImportDialog({
   const steps: [Step, string][] = [
     [1, tr("رفع الملف", "Upload")],
     [2, tr("مطابقة الأعمدة", "Map columns")],
-    [3, tr("مراجعة البيانات", "Review")],
-    [4, tr("التوزيع والتأكيد", "Assign & confirm")],
+    [3, tr("معاينة البيانات", "Review data")],
+    [4, tr("توزيع على الموظفين", "Assign")],
+    [5, tr("إتمام الاستيراد", "Confirm")],
   ];
-  const canNext = step === 2 ? !missing && rows.length > 0 : step === 3 ? check.ready > 0 : false;
-  const perOwner = owners.length ? Math.ceil(check.ready / owners.length) : 0;
+  const nextLabel: Partial<Record<Step, string>> = {
+    2: tr("التالي: معاينة البيانات", "Next: review data"),
+    3: tr("التالي: التوزيع", "Next: assign"),
+    4: tr("التالي: إتمام الاستيراد", "Next: confirm"),
+  };
+  const canNext =
+    step === 2 ? !missing && rows.length > 0 : step === 3 ? check.ready > 0 : step === 4;
 
   return (
     <Dialog open onOpenChange={(o) => !o && !run.isPending && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="size-5 text-emerald-600" aria-hidden />
+          <DialogTitle className="flex items-center gap-2 text-xl">
+            <FileSpreadsheet className="size-5 text-primary" aria-hidden />
             {tr("استيراد بيانات العملاء المحتملين", "Import leads")}
           </DialogTitle>
           <DialogDescription>
@@ -148,35 +181,37 @@ export function ImportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {!result && (
-          <ol className="flex items-center gap-1 text-xs sm:text-sm">
-            {steps.map(([n, l], i) => (
+        <ol className="flex items-center gap-1 rounded-2xl border bg-card px-3 py-2.5 text-xs sm:text-sm">
+          {steps.map(([n, l], i) => {
+            const done = result ? true : step > n;
+            const on = !result && step === n;
+            return (
               <li key={n} className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span
                   className={cn(
                     "grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold",
-                    step === n
+                    on
                       ? "border-primary bg-primary text-primary-foreground"
-                      : step > n
+                      : done
                         ? "border-emerald-500 bg-emerald-500 text-white"
                         : "bg-card text-muted-foreground",
                   )}
                 >
-                  {step > n ? <CheckCircle2 className="size-4" aria-hidden /> : n}
+                  {done ? <CheckCircle2 className="size-4" aria-hidden /> : n}
                 </span>
                 <span
                   className={cn(
-                    "hidden truncate font-semibold sm:inline",
-                    step === n ? "text-primary" : "text-muted-foreground",
+                    "hidden truncate font-semibold md:inline",
+                    on ? "text-primary" : "text-muted-foreground",
                   )}
                 >
                   {l}
                 </span>
                 {i < steps.length - 1 && <span className="mx-1 h-px flex-1 bg-border" />}
               </li>
-            ))}
-          </ol>
-        )}
+            );
+          })}
+        </ol>
 
         {result ? (
           <div className="space-y-4">
@@ -202,8 +237,8 @@ export function ImportDialog({
                   )}
                 </p>
                 <ul className="max-h-40 list-inside list-disc overflow-y-auto text-muted-foreground">
-                  {result.duplicates.map((d) => (
-                    <li key={d}>{d}</li>
+                  {result.duplicates.map((x) => (
+                    <li key={x}>{x}</li>
                   ))}
                 </ul>
               </div>
@@ -240,7 +275,7 @@ export function ImportDialog({
         ) : (
           <div className="space-y-4">
             {step === 1 && (
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_240px]">
+              <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
                 <label
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -254,7 +289,7 @@ export function ImportDialog({
                     if (f) void pick(f);
                   }}
                   className={cn(
-                    "flex min-h-[200px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition",
+                    "flex min-h-[240px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition",
                     drag
                       ? "border-primary bg-primary/[0.05]"
                       : "hover:border-primary/50 hover:bg-muted/40",
@@ -266,13 +301,13 @@ export function ImportDialog({
                     <UploadCloud className="size-10 text-primary" aria-hidden />
                   )}
                   <span className="font-bold">
+                    {tr("استيراد من Excel أو CSV", "Import from Excel or CSV")}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
                     {tr("اسحب الملف هنا أو اختار من جهازك", "Drop the file here or choose it")}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {tr(
-                      "Excel (.xlsx) أو CSV — لحد 5000 صف",
-                      "Excel (.xlsx) or CSV — up to 5,000 rows",
-                    )}
+                    XLSX, CSV — {tr("لحد 5000 صف", "up to 5,000 rows")}
                   </span>
                   <span className="inline-flex h-9 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
                     {tr("اختار الملف", "Choose file")}
@@ -293,12 +328,12 @@ export function ImportDialog({
                   <ul className="space-y-1.5 text-xs text-muted-foreground">
                     {[
                       tr(
-                        "لازم عمود لاسم الشركة أو العميل",
-                        "A column for the company or person name",
+                        "عمود لاسم الشركة أو العميل (مطلوب)",
+                        "A company or person name column (required)",
                       ),
                       tr(
-                        "لازم عمود لرقم التليفون (7 أرقام على الأقل)",
-                        "A phone column (7+ digits)",
+                        "عمود لرقم التليفون — 7 أرقام على الأقل (مطلوب)",
+                        "A phone column — 7+ digits (required)",
                       ),
                       tr(
                         "اختياري: المسؤول، الإيميل، المدينة، مهتم بإيه، ملاحظات",
@@ -320,118 +355,125 @@ export function ImportDialog({
             )}
 
             {step === 2 && (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="flex items-center gap-2 font-semibold">
-                    <FileSpreadsheet className="size-4 text-emerald-600" aria-hidden />
-                    {file} · {tr(`${num(dataRows)} صف`, `${num(dataRows)} rows`)}
-                  </span>
-                  <label className="flex items-center gap-2">
-                    <span className="text-muted-foreground">
-                      {tr("صف العناوين:", "Header row:")}
-                    </span>
-                    <NativeSelect
-                      className="h-8 w-auto max-w-64"
-                      value={header}
-                      onChange={(e) => {
-                        const h = Number(e.target.value);
-                        setHeader(h);
-                        setCols(guessSheetColumns(table[h] ?? []));
-                      }}
-                    >
-                      {table.slice(0, 10).map((r, i) => (
-                        <option key={i} value={i}>
-                          {`${tr("صف", "Row")} ${i + 1}: ${r.filter(Boolean).slice(0, 3).join(" · ")}`.slice(
-                            0,
-                            70,
-                          )}
-                        </option>
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                <section className="rounded-2xl border bg-card">
+                  <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                    <h3 className="font-bold">{tr("مطابقة الأعمدة", "Column mapping")}</h3>
+                    <label className="flex items-center gap-2 text-xs">
+                      <span className="text-muted-foreground">
+                        {tr("صف العناوين:", "Header row:")}
+                      </span>
+                      <NativeSelect
+                        className="h-8 w-auto max-w-56"
+                        value={header}
+                        onChange={(e) => {
+                          const h = Number(e.target.value);
+                          setHeader(h);
+                          setCols(guessSheetColumns(table[h] ?? []));
+                        }}
+                      >
+                        {table.slice(0, 10).map((r, i) => (
+                          <option key={i} value={i}>
+                            {`${tr("صف", "Row")} ${i + 1}: ${r.filter(Boolean).slice(0, 3).join(" · ")}`.slice(
+                              0,
+                              60,
+                            )}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                  </header>
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground">
+                    <span>{tr("حقل في النظام", "System field")}</span>
+                    <span>{tr("العمود في الملف", "Sheet column")}</span>
+                  </div>
+                  <ul className="divide-y">
+                    {SHEET_FIELDS.map(([k]) => {
+                      const at = cols.indexOf(k);
+                      const req = k === "company" || k === "phone";
+                      return (
+                        <li
+                          key={k}
+                          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 px-4 py-2"
+                        >
+                          <span className="flex min-w-0 items-center gap-2 text-sm">
+                            {at >= 0 ? (
+                              <CheckCircle2
+                                className="size-4 shrink-0 text-emerald-600"
+                                aria-hidden
+                              />
+                            ) : (
+                              <span
+                                className={cn(
+                                  "size-4 shrink-0 rounded-full border-2",
+                                  req ? "border-rose-400" : "border-border",
+                                )}
+                              />
+                            )}
+                            <span className="truncate">
+                              {label(k)}
+                              {req && <span className="text-rose-600"> *</span>}
+                            </span>
+                          </span>
+                          <NativeSelect
+                            className={cn(
+                              "h-9",
+                              at >= 0 &&
+                                "border-emerald-500/50 bg-emerald-50/40 dark:bg-emerald-500/5",
+                            )}
+                            value={at}
+                            onChange={(e) => {
+                              const j = Number(e.target.value);
+                              if (j >= 0) mapField(k, j);
+                              else setCols((c) => c.map((x) => (x === k ? "" : x)));
+                            }}
+                          >
+                            <option value={-1}>{tr("— مش موجود —", "— Not in file —")}</option>
+                            {head.map((h, j) => (
+                              <option key={j} value={j}>
+                                {h || `${tr("عمود", "Column")} ${j + 1}`}
+                              </option>
+                            ))}
+                          </NativeSelect>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+                <section className="rounded-2xl border bg-card">
+                  <header className="border-b px-4 py-3">
+                    <h3 className="font-bold">{tr("معاينة البيانات", "Data preview")}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {tr(
+                        `${num(Math.min(6, rows.length))} سجلات من أصل ${num(dataRows)}`,
+                        `${num(Math.min(6, rows.length))} of ${num(dataRows)} rows`,
+                      )}{" "}
+                      · <span dir="ltr">{file}</span>
+                    </p>
+                  </header>
+                  {missing ? (
+                    <p className="p-4 text-sm text-rose-600">
+                      {tr(
+                        `حدد عمود «${missing}» عشان تظهر المعاينة.`,
+                        `Choose the «${missing}» column to see the preview.`,
+                      )}
+                    </p>
+                  ) : (
+                    <ul className="divide-y">
+                      {rows.slice(0, 6).map((r, i) => (
+                        <li key={i} className="px-4 py-2.5">
+                          <div className="truncate text-sm font-semibold">{r["company"]}</div>
+                          <div className="flex gap-2 truncate text-xs text-muted-foreground">
+                            <span dir="ltr">{r["phone"]}</span>
+                            {r["contact_name"] && <span>· {r["contact_name"]}</span>}
+                            {r["city"] && <span>· {r["city"]}</span>}
+                          </div>
+                        </li>
                       ))}
-                    </NativeSelect>
-                  </label>
-                </div>
-                <div className="overflow-x-auto rounded-xl border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
-                      <tr>
-                        <th className="px-3 py-2 text-start font-semibold">
-                          {tr("العمود في الشيت", "Sheet column")}
-                        </th>
-                        <th className="px-3 py-2 text-start font-semibold">
-                          {tr("أمثلة", "Examples")}
-                        </th>
-                        <th className="px-3 py-2 text-start font-semibold">
-                          {tr("ده إيه؟", "What is it?")}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {head.map((h, i) => (
-                        <tr key={i} className="border-t">
-                          <td className="px-3 py-1.5 font-medium">
-                            {h || `${tr("عمود", "Column")} ${i + 1}`}
-                          </td>
-                          <td className="max-w-56 truncate px-3 py-1.5 text-muted-foreground">
-                            {sample(i)}
-                          </td>
-                          <td className="px-3 py-1.5">
-                            <NativeSelect
-                              className={cn("h-8", cols[i] && "border-primary/50 bg-primary/5")}
-                              value={cols[i] ?? ""}
-                              onChange={(e) => {
-                                const v = e.target.value as SheetField | "";
-                                setCols((c) =>
-                                  c.map((x, j) => (j === i ? v : v && x === v ? "" : x)),
-                                );
-                              }}
-                            >
-                              <option value="">{tr("مش مهم", "Ignore")}</option>
-                              {SHEET_FIELDS.map(([k, l]) => (
-                                <option key={k} value={k}>
-                                  {l}
-                                </option>
-                              ))}
-                            </NativeSelect>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {missing ? (
-                  <p className="text-sm text-bad">
-                    {tr(`حدد عمود «${missing}»`, `Choose the «${missing}» column`)}
-                  </p>
-                ) : (
-                  rows.length > 0 && (
-                    <div className="overflow-x-auto rounded-xl border">
-                      <p className="border-b bg-muted/30 px-3 py-2 text-xs font-semibold">
-                        {tr("أول الصفوف زي ما هتتسجل", "First rows as they will be saved")}
-                      </p>
-                      <table className="w-full text-xs">
-                        <tbody>
-                          {rows.slice(0, 5).map((r, i) => (
-                            <tr key={i} className="border-t first:border-t-0">
-                              {(["company", "phone", "contact_name", "city"] as SheetField[]).map(
-                                (k) => (
-                                  <td
-                                    key={k}
-                                    className="max-w-40 truncate px-3 py-1.5"
-                                    title={fieldLabel(k)}
-                                    dir={k === "phone" ? "ltr" : undefined}
-                                  >
-                                    {r[k] ?? "—"}
-                                  </td>
-                                ),
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )
-                )}
-              </>
+                    </ul>
+                  )}
+                </section>
+              </div>
             )}
 
             {step === 3 && (
@@ -453,11 +495,19 @@ export function ImportDialog({
                     tone="text-amber-600"
                   />
                   <Figure
-                    label={tr("ناقصين أو رقم قصير", "Missing / short phone")}
-                    value={dataRows - rows.length + check.invalid.length}
+                    label={tr("صفوف مرفوضة", "Rejected rows")}
+                    value={problems.length}
                     tone="text-rose-600"
                   />
                 </div>
+                <Issue
+                  tone="rose"
+                  title={tr("صفوف مش هتتضاف", "Rows that won't be added")}
+                  items={problems.map(
+                    (x) =>
+                      `${tr("صف", "Row")} ${x.row}: ${x.company || "—"} — ${x.phone || "—"} · ${reasonText[x.reason]}`,
+                  )}
+                />
                 <Issue
                   tone="amber"
                   title={tr(
@@ -473,14 +523,6 @@ export function ImportDialog({
                     "Same number more than once — only the first is added",
                   )}
                   items={check.repeated.map((x) => `${x.company} — ${x.phone}`)}
-                />
-                <Issue
-                  tone="rose"
-                  title={tr(
-                    "رقم أقل من 7 أرقام أو اسم ناقص — هيتسابوا",
-                    "Phone under 7 digits or missing name — skipped",
-                  )}
-                  items={check.invalid.map((x) => `${x.company || "—"} — ${x.phone || "—"}`)}
                 />
                 <Issue
                   tone="sky"
@@ -500,9 +542,9 @@ export function ImportDialog({
             )}
 
             {step === 4 && (
-              <div className="space-y-4">
-                <label className="block space-y-1.5 text-sm">
-                  <span className="font-semibold">{tr("المصدر", "Source")}</span>
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="block space-y-1.5 rounded-2xl border bg-card p-4 text-sm">
+                  <span className="font-bold">{tr("المصدر", "Source")}</span>
                   <input
                     value={source}
                     onChange={(e) => setSource(e.target.value)}
@@ -522,59 +564,79 @@ export function ImportDialog({
                     )}
                   </span>
                 </label>
-                {canManage ? (
-                  <div className="space-y-2 text-sm">
-                    <span className="font-semibold">
-                      {tr("يتوزعوا على مين؟", "Who gets them?")}
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {staff.map((s) => {
-                        const on = owners.includes(s.id);
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setOwners((o) => (on ? o.filter((x) => x !== s.id) : [...o, s.id]))
-                            }
-                            className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full border py-1 pe-3 ps-1 text-sm",
-                              on
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "hover:bg-muted",
-                            )}
-                          >
-                            <Avatar name={s.name} className="size-6 text-[10px]" />
-                            {s.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {owners.length === 0
-                        ? tr(
-                            "محدش = يفضلوا مش متوزعين وأي موظف يكلّم واحد ياخده.",
-                            "Nobody = they stay unassigned; whoever calls one takes it.",
-                          )
-                        : owners.length === 1
-                          ? tr("كلهم للموظف ده.", "All to this employee.")
-                          : tr(
-                              `بالدور على ${owners.length} موظفين (حوالي ${perOwner} لكل واحد).`,
-                              `In turn between ${owners.length} employees (about ${perOwner} each).`,
-                            )}
+                <div className="space-y-2 rounded-2xl border bg-card p-4 text-sm">
+                  <span className="font-bold">{tr("يتوزعوا على مين؟", "Who gets them?")}</span>
+                  {canManage ? (
+                    <>
+                      <div className="flex flex-wrap gap-1.5">
+                        {staff.map((s) => {
+                          const on = owners.includes(s.id);
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() =>
+                                setOwners((o) => (on ? o.filter((x) => x !== s.id) : [...o, s.id]))
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full border py-1 pe-3 ps-1 text-sm",
+                                on
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "hover:bg-muted",
+                              )}
+                            >
+                              <Avatar name={s.name} className="size-6 text-[10px]" />
+                              {s.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {owners.length === 0
+                          ? tr(
+                              "محدش = يفضلوا مش متوزعين وأي موظف يكلّم واحد ياخده.",
+                              "Nobody = they stay unassigned; whoever calls one takes it.",
+                            )
+                          : owners.length === 1
+                            ? tr("كلهم للموظف ده.", "All to this employee.")
+                            : tr(
+                                `بالدور على ${owners.length} موظفين (حوالي ${perOwner} لكل واحد).`,
+                                `In turn between ${owners.length} employees (about ${perOwner} each).`,
+                              )}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      {tr("العملاء هيتسجلوا باسمك.", "The leads will be assigned to you.")}
                     </p>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {tr("العملاء هيتسجلوا باسمك.", "The leads will be assigned to you.")}
-                  </p>
-                )}
-                <p className="rounded-xl bg-muted/40 p-3 text-sm">
-                  {tr("هيتبعت", "Sending")} <b>{num(rows.length)}</b>{" "}
-                  {tr("صف — المتوقع يتضاف", "rows — expected to add")}{" "}
-                  <b className="text-emerald-600">{num(check.ready)}</b>.
-                </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {step === 5 && (
+              <div className="rounded-2xl border bg-card p-4">
+                <h3 className="mb-3 font-bold">
+                  {tr("ملخص قبل الاستيراد", "Summary before import")}
+                </h3>
+                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                  <Line k={tr("الملف", "File")} v={file} />
+                  <Line k={tr("صفوف في الملف", "Rows in file")} v={num(dataRows)} />
+                  <Line k={tr("هيتبعتوا", "Rows sent")} v={num(rows.length)} />
+                  <Line k={tr("المتوقع يتضاف", "Expected to add")} v={num(check.ready)} strong />
+                  <Line k={tr("المصدر", "Source")} v={source || "—"} />
+                  <Line
+                    k={tr("التوزيع", "Assignment")}
+                    v={
+                      !canManage
+                        ? tr("باسمك", "To you")
+                        : owners.length === 0
+                          ? tr("مش متوزعين", "Unassigned")
+                          : owners.map((o) => staff.find((s) => s.id === o)?.name ?? "").join("، ")
+                    }
+                  />
+                </dl>
               </div>
             )}
 
@@ -587,16 +649,16 @@ export function ImportDialog({
               >
                 {step === 1 ? tr("إلغاء", "Cancel") : tr("رجوع", "Back")}
               </button>
-              {step === 2 || step === 3 ? (
+              {step >= 2 && step <= 4 ? (
                 <button
                   type="button"
                   disabled={!canNext}
                   onClick={() => setStep((s) => (s + 1) as Step)}
                   className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
-                  {tr("التالي", "Next")}
+                  {nextLabel[step]}
                 </button>
-              ) : step === 4 ? (
+              ) : step === 5 ? (
                 <button
                   type="button"
                   disabled={!rows.length || Boolean(missing) || run.isPending}
@@ -619,6 +681,22 @@ export function ImportDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd
+        className={cn(
+          "min-w-0 truncate text-end",
+          strong ? "text-lg font-extrabold text-emerald-600" : "font-semibold",
+        )}
+      >
+        {v}
+      </dd>
+    </div>
   );
 }
 

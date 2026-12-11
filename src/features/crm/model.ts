@@ -374,7 +374,7 @@ export const STAGE_EN: Record<Stage, string> = {
   interested: "Interested",
   quote: "Quote",
   later: "Follow up later",
-  won: "Won — customer",
+  won: "Converted",
   lost: "Closed",
 };
 export const OUTCOME_EN: Record<string, string> = {
@@ -625,4 +625,111 @@ export function shareOut(ids: readonly string[], owners: readonly string[]): Map
     if (o) m.get(o)?.push(id);
   });
   return m;
+}
+
+// ---- reference look (owner 2026-12-11, second pass) -------------------------------------------------------
+
+/** Leads added and leads won in the last `days` and in the same length before. `change` is null when the
+ * period before had none (no invented baseline). */
+export function periodStats(leads: readonly Lead[], days: number, now = new Date()) {
+  const end = now.getTime();
+  const start = end - days * 86_400_000;
+  const prev = start - days * 86_400_000;
+  const inRange = (iso: string | null, a: number, b: number) => {
+    if (!iso) return false;
+    const t = new Date(iso).getTime();
+    return t >= a && t < b;
+  };
+  let added = 0;
+  let addedPrev = 0;
+  let won = 0;
+  let wonPrev = 0;
+  for (const l of leads) {
+    if (inRange(l.created_at, start, end)) added += 1;
+    else if (inRange(l.created_at, prev, start)) addedPrev += 1;
+    if (l.stage === "won" && inRange(l.won_at, start, end)) won += 1;
+    else if (l.stage === "won" && inRange(l.won_at, prev, start)) wonPrev += 1;
+  }
+  const change = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
+  return {
+    added,
+    addedPrev,
+    won,
+    wonPrev,
+    addedChange: change(added, addedPrev),
+    wonChange: change(won, wonPrev),
+  };
+}
+
+/** Average days from adding a lead to converting it (won leads only); null with none. */
+export function avgConvertDays(leads: readonly Lead[]): number | null {
+  const d = leads
+    .filter((l) => l.stage === "won" && l.won_at)
+    .map(
+      (l) =>
+        (new Date(l.won_at as string).getTime() - new Date(l.created_at).getTime()) / 86_400_000,
+    );
+  return d.length ? Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 10) / 10 : null;
+}
+
+/** What a move to another stage means — stages change only through a call result or the conversion on the
+ * server, so a move opens the lead with that result picked. null = not a move the server allows. */
+export type MoveIntent = { kind: "call"; outcome: Outcome | null } | { kind: "convert" };
+export function moveIntent(from: Stage, to: Stage): MoveIntent | null {
+  if (from === to || from === "won" || to === "new") return null;
+  if (to === "won") return from === "interested" || from === "quote" ? { kind: "convert" } : null;
+  if (to === "interested") return { kind: "call", outcome: "interested" };
+  if (to === "quote") return { kind: "call", outcome: "quote_sent" };
+  if (to === "lost" || to === "later") return { kind: "call", outcome: "not_interested" };
+  return { kind: "call", outcome: null }; // contacted: any answer keeps or sets it
+}
+
+export type SortKey = "due" | "name" | "last" | "next" | "stage";
+const STAGE_ORDER: Stage[] = ["new", "contacted", "interested", "quote", "later", "won", "lost"];
+export function sortBy(leads: Lead[], key: SortKey, desc: boolean): Lead[] {
+  if (key === "due") return sortLeads(leads);
+  const v = (l: Lead): string | number =>
+    key === "name"
+      ? l.company
+      : key === "last"
+        ? (l.last_call_at ?? "")
+        : key === "next"
+          ? (l.next_call_at ?? "9999")
+          : STAGE_ORDER.indexOf(l.stage);
+  const out = [...leads].sort((a, b) => {
+    const x = v(a);
+    const y = v(b);
+    return typeof x === "number" && typeof y === "number"
+      ? x - y
+      : String(x).localeCompare(String(y), "ar");
+  });
+  return desc ? out.reverse() : out;
+}
+
+/** Rows of a sheet the import leaves out, with the reason (row = the sheet's own row number). */
+export type RowProblem = {
+  row: number;
+  company: string;
+  phone: string;
+  reason: "no_name" | "no_phone" | "short_phone";
+};
+export function rowProblems(
+  table: string[][],
+  header: number,
+  cols: readonly (SheetField | "")[],
+): RowProblem[] {
+  const ci = cols.indexOf("company");
+  const ni = cols.indexOf("contact_name");
+  const pi = cols.indexOf("phone");
+  const out: RowProblem[] = [];
+  table.slice(header + 1).forEach((r, i) => {
+    if (!r.some((c) => (c ?? "").trim())) return; // empty line
+    const company = ((ci >= 0 ? r[ci] : "") || (ni >= 0 ? r[ni] : "") || "").trim();
+    const phone = (pi >= 0 ? (r[pi] ?? "") : "").trim();
+    const row = header + i + 2;
+    if (company.length < 2) out.push({ row, company, phone, reason: "no_name" });
+    else if (!phone) out.push({ row, company, phone, reason: "no_phone" });
+    else if (phoneKey(phone).length < 7) out.push({ row, company, phone, reason: "short_phone" });
+  });
+  return out;
 }

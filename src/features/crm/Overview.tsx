@@ -1,10 +1,10 @@
-// «نظرة عامة» (CRM redesign 2026-12-11): the sales picture from the leads as they are now — eight cards,
-// stage distribution, weeks of new vs won leads, sources, each employee, and today's follow-ups. Every number
-// is counted from crm_leads_list; no change percentages (nothing to compare them with honestly).
-import { useMemo } from "react";
+// «لوحة العملاء المحتملين» (CRM redesign 2026-12-11, owner's references): eight cards in a row, the weekly
+// added / won chart, stage distribution, sources, employees and today's follow-ups. Every number is counted
+// from crm_leads_list. Change badges only for what has a real period before (added, won).
+import { useMemo, useState } from "react";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
   Cell,
   Legend,
@@ -30,12 +30,14 @@ import {
   Trophy,
   UsersRound,
 } from "lucide-react";
+import { NativeSelect } from "@/components/app/ui";
 import {
   STAGES,
   bySource,
   byOwner,
   followUps,
   overview,
+  periodStats,
   weeklyTrend,
   type LeadFilter,
   type LeadsData,
@@ -55,8 +57,13 @@ export function Overview({
   onTab: (t: CrmTab) => void;
 }) {
   const { tr, num, stage } = useCrmText();
+  const [days, setDays] = useState(30);
   const o = useMemo(() => overview(d.leads), [d.leads]);
-  const trend = useMemo(() => weeklyTrend(d.leads), [d.leads]);
+  const p = useMemo(() => periodStats(d.leads, days), [d.leads, days]);
+  const trend = useMemo(
+    () => weeklyTrend(d.leads, Math.max(4, Math.ceil(days / 7))),
+    [d.leads, days],
+  );
   const srcs = useMemo(() => bySource(d.leads), [d.leads]);
   const people = useMemo(() => byOwner(d.leads), [d.leads]);
   const fu = useMemo(() => followUps(d.leads), [d.leads]);
@@ -86,24 +93,47 @@ export function Overview({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 min-[1600px]:grid-cols-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {tr(
+            "الفترة بتغيّر «اتضافوا» و«تم التحويل» والرسم. باقي الكروت = العملاء زي ما هما دلوقتي.",
+            "The period changes «added», «converted» and the chart. Other cards show the leads as they are now.",
+          )}
+        </p>
+        <NativeSelect
+          className="h-9 w-40 rounded-xl bg-card"
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+          aria-label={tr("الفترة", "Period")}
+        >
+          <option value={7}>{tr("آخر 7 أيام", "Last 7 days")}</option>
+          <option value={30}>{tr("آخر 30 يوم", "Last 30 days")}</option>
+          <option value={90}>{tr("آخر 90 يوم", "Last 90 days")}</option>
+        </NativeSelect>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
         <Kpi
+          compact
           title={tr("إجمالي العملاء", "All leads")}
           value={o.total}
           icon={UsersRound}
           tone="orange"
-          sub={tr(`${num(o.open)} مفتوح`, `${num(o.open)} open`)}
+          change={p.addedChange}
+          sub={tr(`${num(p.added)} اتضافوا`, `${num(p.added)} added`)}
           onClick={() => onShow({})}
         />
         <Kpi
-          title={tr("جديد", "New")}
+          compact
+          title={stage("new")}
           value={o.stages.new}
           icon={Sparkles}
-          tone="sky"
+          tone="orange"
           sub={share(o.stages.new)}
           onClick={() => onShow({ stage: "new" })}
         />
         <Kpi
+          compact
           title={tr("تم التواصل", "Contacted")}
           value={o.contacted}
           icon={PhoneCall}
@@ -111,7 +141,8 @@ export function Overview({
           sub={share(o.contacted)}
         />
         <Kpi
-          title={tr("مهتم", "Interested")}
+          compact
+          title={stage("interested")}
           value={o.stages.interested}
           icon={Star}
           tone="violet"
@@ -119,72 +150,127 @@ export function Overview({
           onClick={() => onShow({ stage: "interested" })}
         />
         <Kpi
-          title={tr("عرض سعر", "Quote")}
+          compact
+          title={stage("quote")}
           value={o.stages.quote}
           icon={FileText}
-          tone="amber"
+          tone="rose"
           sub={share(o.stages.quote)}
           onClick={() => onShow({ stage: "quote" })}
         />
         <Kpi
-          title={tr("تم التحويل", "Won")}
+          compact
+          title={stage("won")}
           value={o.stages.won}
           icon={Trophy}
           tone="green"
-          sub={share(o.stages.won)}
+          change={p.wonChange}
+          sub={tr(`${num(p.won)} في الفترة`, `${num(p.won)} in period`)}
           onClick={() => onShow({ stage: "won" })}
         />
         <Kpi
-          title={tr("متابعات متأخرة", "Overdue follow-ups")}
-          value={o.late}
-          icon={AlarmClock}
-          tone="rose"
-          sub={tr(`${num(o.today)} مستحقة اليوم`, `${num(o.today)} due today`)}
-          onClick={() => onShow({ due: "late" })}
-        />
-        <Kpi
+          compact
           title={tr("معدل التحويل", "Conversion rate")}
           value={o.conversion === null ? "—" : `${o.conversion}%`}
           icon={Percent}
           tone="slate"
           sub={tr(
-            `${num(o.stages.won)} من ${num(o.contacted)} اتواصلنا معاهم`,
-            `${num(o.stages.won)} of ${num(o.contacted)} contacted`,
+            `${num(o.stages.won)} من ${num(o.contacted)}`,
+            `${num(o.stages.won)} of ${num(o.contacted)}`,
           )}
+        />
+        <Kpi
+          compact
+          title={tr("متابعات متأخرة", "Overdue")}
+          value={o.late}
+          icon={AlarmClock}
+          tone="rose"
+          sub={tr(`${num(o.today)} اليوم`, `${num(o.today)} today`)}
+          onClick={() => onShow({ due: "late" })}
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title={tr("توزيع العملاء حسب المرحلة", "Leads by stage")} icon={ChartPie}>
-          <div className="grid items-center gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
-            <div className="relative mx-auto size-[200px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pie}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={62}
-                    outerRadius={92}
-                    paddingAngle={2}
-                    stroke="none"
-                    isAnimationActive={false}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Panel title={tr("أداء التحويل", "Conversion performance")} icon={TrendingUp}>
+          {trend.every((w) => w.added === 0 && w.won === 0) ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {tr("مفيش حركة في الفترة دي.", "No activity in this period.")}
+            </p>
+          ) : (
+            <>
+              <span className="mb-2 inline-block rounded-xl border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+                {tr("معدل التحويل الحالي", "Current conversion")}{" "}
+                <b dir="ltr" className="ms-1 inline-block text-base tabular-nums text-foreground">
+                  {o.conversion === null ? "—" : `${o.conversion}%`}
+                </b>
+              </span>
+              <div className="h-[240px]" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={trend.map((w) => ({ ...w, label: w.week.slice(5).replace("-", "/") }))}
+                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
                   >
-                    {pie.map((p) => (
-                      <Cell key={p.key} fill={STAGE_LOOK[p.key].hex} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-                <div>
-                  <div className="text-2xl font-extrabold tabular-nums">{num(o.total)}</div>
-                  <div className="text-xs text-muted-foreground">{tr("عميل محتمل", "leads")}</div>
-                </div>
+                    <defs>
+                      <linearGradient id="crmAdded" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#f97316" stopOpacity={0.28} />
+                        <stop offset="100%" stopColor="#f97316" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="crmWon" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#10b981" stopOpacity={0.25} />
+                        <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Area
+                      type="monotone"
+                      dataKey="added"
+                      name={tr("اتضافوا", "Added")}
+                      stroke="#f97316"
+                      strokeWidth={2.5}
+                      fill="url(#crmAdded)"
+                      dot={{ r: 3, fill: "#f97316" }}
+                      isAnimationActive={false}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="won"
+                      name={tr("تم التحويل", "Converted")}
+                      stroke="#10b981"
+                      strokeWidth={2.5}
+                      fill="url(#crmWon)"
+                      dot={{ r: 3, fill: "#10b981" }}
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
-            </div>
-            <ul className="space-y-2">
+              <p className="mt-2 text-xs text-muted-foreground">
+                {tr(
+                  "كل نقطة = أسبوع بيبدأ السبت. «تم التحويل» بيوم التحويل لعميل.",
+                  "Each point is a week starting Saturday. «Converted» is counted on the day the lead became a customer.",
+                )}
+              </p>
+            </>
+          )}
+        </Panel>
+
+        <Panel title={tr("توزيع العملاء حسب المرحلة", "Leads by stage")} icon={ChartPie}>
+          <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_190px]">
+            <ul className="order-2 space-y-1.5 sm:order-1">
               {STAGES.map((s) => (
                 <li key={s.key}>
                   <button
@@ -209,65 +295,34 @@ export function Overview({
                 </li>
               ))}
             </ul>
-          </div>
-        </Panel>
-
-        <Panel
-          title={tr("أداء التحويل — بالأسبوع", "Conversion trend — by week")}
-          icon={TrendingUp}
-        >
-          {trend.every((w) => w.added === 0 && w.won === 0) ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {tr("مفيش حركة في الأسابيع الأخيرة.", "No activity in recent weeks.")}
-            </p>
-          ) : (
-            <>
-              <div className="h-[220px]" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={trend.map((w) => ({ ...w, label: w.week.slice(5).replace("-", "/") }))}
-                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+            <div className="relative order-1 mx-auto size-[190px] sm:order-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={pie}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={60}
+                    outerRadius={88}
+                    paddingAngle={2}
+                    stroke="none"
+                    isAnimationActive={false}
                   >
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar
-                      dataKey="added"
-                      name={tr("اتضافوا", "Added")}
-                      fill="#fdba74"
-                      radius={[4, 4, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                    <Bar
-                      dataKey="won"
-                      name={tr("اتحولوا لعملاء", "Won")}
-                      fill="#10b981"
-                      radius={[4, 4, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+                    {pie.map((x) => (
+                      <Cell key={x.key} fill={STAGE_LOOK[x.key].hex} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+                <div>
+                  <div className="text-2xl font-extrabold tabular-nums">{num(o.total)}</div>
+                  <div className="text-xs text-muted-foreground">{tr("عميل محتمل", "leads")}</div>
+                </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {tr(
-                  "كل عمود = أسبوع بيبدأ السبت. «اتحولوا» بيوم التحويل لعميل.",
-                  "Each bar is a week starting Saturday. «Won» is counted on the day the lead became a customer.",
-                )}
-              </p>
-            </>
-          )}
+            </div>
+          </div>
         </Panel>
       </div>
 
@@ -315,41 +370,37 @@ export function Overview({
         >
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <thead className="bg-orange-50/70 text-xs font-bold text-foreground/80 dark:bg-primary/10">
                 <tr>
-                  <th className="px-3 py-2 text-start font-semibold">{tr("الموظف", "Employee")}</th>
-                  <th className="px-2 py-2 text-start font-semibold">{tr("العملاء", "Leads")}</th>
-                  <th className="px-2 py-2 text-start font-semibold">
-                    {tr("اتواصل", "Contacted")}
-                  </th>
-                  <th className="px-2 py-2 text-start font-semibold">
-                    {tr("مهتم / عرض", "Interested")}
-                  </th>
-                  <th className="px-2 py-2 text-start font-semibold">{tr("اتحولوا", "Won")}</th>
-                  <th className="px-2 py-2 text-start font-semibold">{tr("متأخر", "Overdue")}</th>
+                  <th className="px-3 py-2.5 text-start">{tr("الموظف", "Employee")}</th>
+                  <th className="px-2 py-2.5 text-start">{tr("العملاء", "Leads")}</th>
+                  <th className="px-2 py-2.5 text-start">{tr("تواصل", "Contacted")}</th>
+                  <th className="px-2 py-2.5 text-start">{tr("مهتم / عرض", "Interested")}</th>
+                  <th className="px-2 py-2.5 text-start">{tr("تحويل", "Won")}</th>
+                  <th className="px-2 py-2.5 text-start">{tr("متأخر", "Overdue")}</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {people.map((p) => (
-                  <tr key={p.id || "none"} className="border-t">
+                {people.map((x) => (
+                  <tr key={x.id || "none"} className="border-t">
                     <td className="px-3 py-2">
                       <span className="flex min-w-0 items-center gap-2">
-                        <Avatar name={p.id ? p.name : null} />
+                        <Avatar name={x.id ? x.name : null} />
                         <span className="truncate">
-                          {p.id ? p.name : tr("مش متوزعين", "Unassigned")}
+                          {x.id ? x.name : tr("مش متوزعين", "Unassigned")}
                         </span>
                       </span>
                     </td>
-                    <td className="px-2 py-2 font-semibold">{num(p.leads)}</td>
-                    <td className="px-2 py-2">{num(p.contacted)}</td>
-                    <td className="px-2 py-2">{num(p.interested)}</td>
+                    <td className="px-2 py-2 font-semibold">{num(x.leads)}</td>
+                    <td className="px-2 py-2">{num(x.contacted)}</td>
+                    <td className="px-2 py-2">{num(x.interested)}</td>
                     <td className="px-2 py-2 font-semibold text-emerald-700 dark:text-emerald-300">
-                      {num(p.won)}
+                      {num(x.won)}
                     </td>
                     <td
-                      className={p.late > 0 ? "px-2 py-2 font-semibold text-rose-600" : "px-2 py-2"}
+                      className={x.late > 0 ? "px-2 py-2 font-semibold text-rose-600" : "px-2 py-2"}
                     >
-                      {num(p.late)}
+                      {num(x.late)}
                     </td>
                   </tr>
                 ))}

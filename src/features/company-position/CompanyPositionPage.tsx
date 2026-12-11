@@ -1,7 +1,8 @@
 // «المركز المالي» (owner 2026-12-11): what the company owns (أصول الشركة), what it owes (الخصوم), the difference
-// (الصافي), each with how it was counted, then charts: total profit, bookings, are we growing, cash forecast and the
-// three lines side by side. General manager only (server + `company_position.view`). Refreshes itself every few seconds.
-import { useMemo, useState, type ReactNode } from "react";
+// (الصافي), then charts: total profit, bookings, are we growing, cash forecast and the three lines side by side.
+// General manager only (server + `company_position.view`). Always live: it reads ALL the data (from the first ledger
+// day) and re-reads itself every few seconds — there is no "last N days" to pick. «إزاي اتحسب» sits behind a small (i).
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area,
@@ -10,17 +11,23 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowDownRight, ArrowUpRight, Landmark, RefreshCw, Scale, Wallet } from "lucide-react";
+import {
+  CalendarDays,
+  ChartNoAxesCombined,
+  Coins,
+  Landmark,
+  Layers,
+  RefreshCw,
+  Target,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/app/ui";
-import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/features/operations/model";
 import { forecastQuery } from "@/features/receivables/api";
 import { companyPositionQuery, type CompanyPosition } from "./api";
 import {
@@ -33,15 +40,19 @@ import {
   sum,
   withMovingAverage,
 } from "./model";
+import {
+  FinancialChartCard,
+  FinancialKpiCard,
+  InfoHint,
+  MiniTrendCard,
+  PercentageChangeBadge,
+} from "./components";
+import { PALETTE, egp } from "./tokens";
+import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
 
-const C = {
-  profit: "#f97316",
-  assets: "#14b8a6",
-  liab: "#ef4444",
-  net: "#6366f1",
-  cash: "#0ea5e9",
-};
-const money = (v: number) => formatMoney(v, "EGP");
+/** the server clamps this to the first ledger day, so "all the data" = from the start until today */
+const ALL_DATA_DAYS = 366;
+
 const short = (v: number) =>
   Math.abs(v) >= 1e6
     ? `${(v / 1e6).toFixed(1)}M`
@@ -49,119 +60,58 @@ const short = (v: number) =>
       ? `${Math.round(v / 1e3)}K`
       : String(Math.round(v));
 const dayLabel = (d: string) => d.slice(5).replace("-", "/");
-
-function Box({
-  title,
-  icon,
-  tone,
-  children,
-  className,
-}: {
-  title: string;
-  icon?: ReactNode;
-  tone?: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn("rounded-2xl border bg-card p-5 shadow-sm", className)}>
-      <header className="mb-3 flex items-center gap-2">
-        {icon && (
-          <span
-            className="grid size-8 place-items-center rounded-lg"
-            style={{ background: `${tone}22`, color: tone }}
-          >
-            {icon}
-          </span>
-        )}
-        <h2 className="text-base font-semibold">{title}</h2>
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function Delta({ pct, delta }: { pct: number | null; delta?: number }) {
-  if (pct === null && delta === undefined) return null;
-  const up = (pct ?? delta ?? 0) >= 0;
-  const Icon = up ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-        up ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600",
-      )}
-      dir="ltr"
-    >
-      <Icon className="size-3" />
-      {pct !== null ? `${up ? "+" : ""}${pct}%` : up ? "+" : "−"}
-    </span>
-  );
-}
+const axis = { fontSize: 11, fill: PALETTE.muted } as const;
+const grid = "#EEF0F5";
+const tip = (fmt: (v: number) => string) => ({
+  contentStyle: { direction: "rtl" as const, borderRadius: 12, fontSize: 12 },
+  formatter: (v: unknown) => fmt(Number(v)),
+});
 
 function Lines({ rows }: { rows: { label: string; value: number }[] }) {
   return (
-    <ul className="divide-y text-sm">
+    <ul className="divide-y rounded-xl border px-3">
       {rows
         .filter((r) => Math.abs(r.value) > 0.004)
         .map((r) => (
-          <li key={r.label} className="flex items-center justify-between gap-3 py-1.5">
+          <li key={r.label} className="flex items-center justify-between gap-3 py-2">
             <span className="text-muted-foreground">{r.label}</span>
-            <b className="tabular-nums">{money(r.value)}</b>
+            <b dir="ltr" className="tabular-nums">
+              {egp(r.value)}
+            </b>
           </li>
         ))}
     </ul>
   );
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <p className="mt-3 text-[11px] leading-5 text-muted-foreground">{children}</p>;
-}
-
-function ChartBox({
-  title,
-  big,
-  sub,
-  badge,
+function Pill({
+  active,
+  onClick,
   children,
-  foot,
 }: {
-  title: string;
-  big?: string;
-  sub?: string;
-  badge?: ReactNode;
-  children: ReactNode;
-  foot?: ReactNode;
+  active?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm">
-      <h3 className="mb-2 text-base font-semibold">{title}</h3>
-      {big && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <div className="rounded-xl border bg-background px-3 py-2">
-            <div className="text-[11px] text-muted-foreground">{sub}</div>
-            <div className="text-lg font-bold tabular-nums">{big}</div>
-          </div>
-          {badge}
-        </div>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+        active
+          ? "border-blue-600 bg-blue-600 text-white"
+          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
       )}
-      <div dir="ltr" className="h-56 w-full">
-        {children}
-      </div>
-      {foot && <div className="mt-3 text-xs text-muted-foreground">{foot}</div>}
-    </section>
+    >
+      {children}
+    </button>
   );
 }
 
-const tip = (fmt: (v: number) => string) => ({
-  contentStyle: { direction: "rtl" as const, borderRadius: 12, fontSize: 12 },
-  formatter: (v: unknown) => fmt(Number(v)),
-});
-
 export function CompanyPositionPage() {
-  const [days, setDays] = useState(90);
   const [cmp, setCmp] = useState(7);
-  const q = useQuery(companyPositionQuery(days));
+  const q = useQuery(companyPositionQuery(ALL_DATA_DAYS));
   const fq = useQuery({ ...forecastQuery(84), refetchInterval: 60_000 });
   const d: CompanyPosition | undefined = q.data;
 
@@ -190,31 +140,32 @@ export function CompanyPositionPage() {
         second: "2-digit",
       })
     : "";
+  const bookings = view?.cum.at(-1)?.cumBookings ?? 0;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="المركز المالي"
-        description="أصول الشركة وخصومها والصافي — بتتحسب من الدفاتر والحجوزات وبتتحدث لوحدها."
-        actions={
-          <>
-            {[30, 90, 180].map((n) => (
-              <Button
-                key={n}
-                size="sm"
-                variant={days === n ? "default" : "outline"}
-                onClick={() => setDays(n)}
-              >
-                {n} يوم
-              </Button>
-            ))}
-            <Button size="sm" variant="outline" onClick={() => void q.refetch()}>
-              <RefreshCw className={cn("size-4", q.isFetching && "animate-spin")} />
-              {stamp ? `آخر تحديث ${stamp}` : "تحديث"}
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-5" style={{ color: PALETTE.text }}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[1.75rem] font-extrabold leading-tight">المركز المالي</h1>
+            <ChartNoAxesCombined className="size-6" style={{ color: PALETTE.orange }} />
+          </div>
+          <p className="text-xs font-semibold tracking-wide text-slate-400">Financial Center</p>
+          <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
+            أصول الشركة وخصومها والصافي — لايف على كل البيانات من أول يوم، وبتتحدث لوحدها.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void q.refetch()}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border bg-white px-4 py-2 text-sm font-semibold shadow-sm hover:bg-slate-50"
+          style={{ borderColor: PALETTE.border }}
+        >
+          <RefreshCw className={cn("size-4", q.isFetching && "animate-spin")} />
+          {stamp ? `آخر تحديث ${stamp}` : "تحديث"}
+        </button>
+      </div>
+
       {q.isError && (
         <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
           {(q.error as Error).message}
@@ -225,265 +176,371 @@ export function CompanyPositionPage() {
       ) : (
         <>
           {d.other_currencies.length > 0 && (
-            <p className="rounded-xl border p-3 text-sm">
+            <p className="rounded-xl border bg-white p-3 text-sm">
               فيه حجوزات بعملات تانية ({d.other_currencies.join("، ")}) — الصفحة بتحسب الجنيه المصري
               بس.
             </p>
           )}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Box title="أصول الشركة" icon={<Landmark className="size-4" />} tone={C.assets}>
-              <div className="mb-3 text-2xl font-bold tabular-nums">{money(view.assets)}</div>
-              <Lines
-                rows={ASSET_LINES.map((x) => ({ label: x.label, value: d.now.assets[x.key] }))}
-              />
-              <p className="mt-2 text-xs text-muted-foreground">
-                من اللي عند الموردين: تأمين {money(d.insurance)} ورصيد{" "}
-                {money(Math.max(d.now.assets.suppliers_held - d.insurance, 0))}.
-              </p>
-              <Note>
-                إزاي اتحسب: أرصدة كل الخزن والبنوك من الدفاتر (من غير التحويلات اللي لسه الحسابات ما
-                أكدتهاش) + اللي العملاء عليهم على الحجوزات (سعر البيع − المدفوع) + رصيدهم الافتتاحي
-                وإضافاتهم + كل التأمين والرصيد اللي دفعناه للموردين ولسه ما اتخصمش من حجز + العهد
-                والسلف عند الموظفين.
-              </Note>
-            </Box>
-            <Box title="الخصوم" icon={<Wallet className="size-4" />} tone={C.liab}>
-              <div className="mb-3 text-2xl font-bold tabular-nums">{money(view.liab)}</div>
-              <Lines
-                rows={LIABILITY_LINES.map((x) => ({
-                  label: x.label,
-                  value: d.now.liabilities[x.key],
-                }))}
-              />
-              <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
-                ملحوظة: حجوزات جاية لسه ما بدأتش تنفيذ، علينا للموردين فيها{" "}
-                {money(d.now.future_supplier_cost)} — مش داخلة في الخصوم، وهتتضاف أول ما الحجز يبدأ
-                تنفيذ.
-              </p>
-              <Note>
-                إزاي اتحسب: رصيد العملاء اللي حاطينه عندنا + اللي علينا للمورد على الحجز أول ما يبدأ
-                تنفيذ (تشيك إن أو «بدأ التنفيذ») بعد اللي دفعناه ومن غير الحجوزات الجاية + رصيد
-                المورد الافتتاحي وإضافاته + المرتبات والضرائب المستحقة حسب الدفاتر + العهد اللي
-                علينا للموظفين.
-                {d.now.missing_cost_bookings > 0 &&
-                  ` (${d.now.missing_cost_bookings} حجز تكلفته لسه ما اتسجلتش فمش محسوب.)`}
-              </Note>
-            </Box>
-            <Box title="الصافي" icon={<Scale className="size-4" />} tone={C.net}>
-              <div
-                className={cn(
-                  "mb-3 text-2xl font-bold tabular-nums",
-                  view.net < 0 && "text-rose-600",
-                )}
-              >
-                {money(view.net)}
-              </div>
-              <Lines
-                rows={[
-                  { label: "أصول الشركة", value: view.assets },
-                  { label: "الخصوم", value: -view.liab },
-                ]}
-              />
-              <Note>
-                إزاي اتحسب: الصافي = أصول الشركة − الخصوم. أرقام الأيام اللي فاتت متحسوبة بأثر رجعي
-                من التواريخ المسجلة (مدفوعات، تخصيصات، تشيك إن، قيود الدفاتر) بأسعار الحجوزات
-                الحالية.
-              </Note>
-            </Box>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <FinancialKpiCard
+              tone="green"
+              title="أصول الشركة"
+              amount={view.assets}
+              icon={<Landmark className="size-5" />}
+              illustration={<BankIllustration className="w-full" />}
+              pct={view.a.pct}
+              delta={view.a.delta}
+              info={
+                <InfoHint title="أصول الشركة — إزاي اتحسبت">
+                  <Lines
+                    rows={ASSET_LINES.map((x) => ({ label: x.label, value: d.now.assets[x.key] }))}
+                  />
+                  <p>
+                    من اللي عند الموردين: تأمين {egp(d.insurance)} ورصيد{" "}
+                    {egp(Math.max(d.now.assets.suppliers_held - d.insurance, 0))}.
+                  </p>
+                  <p className="text-muted-foreground">
+                    إزاي اتحسب: أرصدة كل الخزن والبنوك من الدفاتر (من غير التحويلات اللي لسه
+                    الحسابات ما أكدتهاش) + اللي العملاء عليهم على الحجوزات (سعر البيع − المدفوع) +
+                    رصيدهم الافتتاحي وإضافاتهم + كل التأمين والرصيد اللي دفعناه للموردين ولسه ما
+                    اتخصمش من حجز + العهد والسلف عند الموظفين.
+                  </p>
+                </InfoHint>
+              }
+            />
+            <FinancialKpiCard
+              tone="red"
+              title="الخصوم"
+              amount={view.liab}
+              icon={<Wallet className="size-5" />}
+              illustration={<WalletIllustration className="w-full" />}
+              pct={view.l.pct}
+              delta={view.l.delta}
+              subtitle={
+                d.now.future_supplier_cost > 0 ? (
+                  <>
+                    حجوزات جاية لسه ما بدأتش:{" "}
+                    <bdi className="whitespace-nowrap">{egp(d.now.future_supplier_cost)}</bdi> — مش
+                    داخلة في الخصوم
+                  </>
+                ) : undefined
+              }
+              info={
+                <InfoHint title="الخصوم — إزاي اتحسبت">
+                  <Lines
+                    rows={LIABILITY_LINES.map((x) => ({
+                      label: x.label,
+                      value: d.now.liabilities[x.key],
+                    }))}
+                  />
+                  <p className="rounded-lg bg-amber-50 p-3 text-amber-800">
+                    ملحوظة: حجوزات جاية لسه ما بدأتش تنفيذ، علينا للموردين فيها{" "}
+                    {egp(d.now.future_supplier_cost)} — مش داخلة في الخصوم، وهتتضاف أول ما الحجز
+                    يبدأ تنفيذ.
+                  </p>
+                  <p className="text-muted-foreground">
+                    إزاي اتحسب: رصيد العملاء اللي حاطينه عندنا + اللي علينا للمورد على الحجز أول ما
+                    يبدأ تنفيذ (تشيك إن أو «بدأ التنفيذ») بعد اللي دفعناه ومن غير الحجوزات الجاية +
+                    رصيد المورد الافتتاحي وإضافاته + المرتبات والضرائب المستحقة حسب الدفاتر + العهد
+                    اللي علينا للموظفين.
+                    {d.now.missing_cost_bookings > 0 &&
+                      ` (${d.now.missing_cost_bookings} حجز تكلفته لسه ما اتسجلتش فمش محسوب.)`}
+                  </p>
+                </InfoHint>
+              }
+            />
+            <FinancialKpiCard
+              tone="blue"
+              title="الصافي"
+              amount={view.net}
+              negative={view.net < 0}
+              icon={<Coins className="size-5" />}
+              illustration={<CoinStacksIllustration tone="blue" className="w-full" />}
+              pct={view.n.pct}
+              delta={view.n.delta}
+              info={
+                <InfoHint title="الصافي — إزاي اتحسب">
+                  <Lines
+                    rows={[
+                      { label: "أصول الشركة", value: view.assets },
+                      { label: "الخصوم", value: -view.liab },
+                    ]}
+                  />
+                  <p className="text-muted-foreground">
+                    الصافي = أصول الشركة − الخصوم. أرقام الأيام اللي فاتت متحسوبة بأثر رجعي من
+                    التواريخ المسجلة (مدفوعات، تخصيصات، تشيك إن، قيود الدفاتر) بأسعار الحجوزات
+                    الحالية. النسبة هي التغيير من أول يوم فيه بيانات لحد النهارده.
+                  </p>
+                </InfoHint>
+              }
+            />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <ChartBox
+            <FinancialChartCard
               title="إجمالي الأرباح"
-              sub="إجمالي الأرباح"
-              big={money(view.cum.at(-1)?.cumProfit ?? 0)}
-              foot={`ربح الحجوزات اللي بدأ تنفيذها (يوم بداية الخدمة) + الإضافات، من ${view.cum.at(-1)?.cumBookings ?? 0} حجز.`}
+              icon={<TrendingUp className="size-[18px]" />}
+              kpi={{
+                label: "إجمالي الأرباح",
+                value: egp(view.cum.at(-1)?.cumProfit ?? 0),
+                icon: <CoinStacksIllustration tone="orange" className="w-7" />,
+              }}
+              info={
+                <InfoHint title="إجمالي الأرباح — إزاي اتحسب">
+                  <p>
+                    ربح الحجوزات اللي بدأ تنفيذها (يوم بداية الخدمة) + الإضافات، من {bookings} حجز.
+                    الخط بيجمع الربح يوم ورا يوم من أول بيانات.
+                  </p>
+                </InfoHint>
+              }
             >
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={view.cum}>
                   <defs>
                     <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={C.profit} stopOpacity={0.35} />
-                      <stop offset="100%" stopColor={C.profit} stopOpacity={0} />
+                      <stop offset="0%" stopColor={PALETTE.orange} stopOpacity={0.35} />
+                      <stop offset="100%" stopColor={PALETTE.orange} stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="day" tickFormatter={dayLabel} fontSize={11} />
-                  <YAxis tickFormatter={short} fontSize={11} width={44} />
-                  <Tooltip {...tip(money)} labelFormatter={(l) => String(l)} />
+                  <CartesianGrid stroke={grid} vertical={false} />
+                  <XAxis dataKey="day" tickFormatter={dayLabel} tick={axis} tickLine={false} />
+                  <YAxis
+                    tickFormatter={short}
+                    tick={axis}
+                    width={44}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip {...tip(egp)} />
                   <Area
                     type="monotone"
                     dataKey="cumProfit"
                     name="إجمالي الأرباح"
-                    stroke={C.profit}
+                    stroke={PALETTE.orange}
                     fill="url(#gp)"
-                    strokeWidth={2}
+                    strokeWidth={2.4}
                   />
                 </AreaChart>
               </ResponsiveContainer>
-            </ChartBox>
+            </FinancialChartCard>
 
-            <ChartBox
+            <FinancialChartCard
               title="الحجوزات"
-              sub="حجوزات بدأ تنفيذها"
-              big={String(view.cum.at(-1)?.cumBookings ?? 0)}
-              foot="الأعمدة = حجوزات بدأ تنفيذها كل يوم، والخط = الإجمالي."
+              icon={<CalendarDays className="size-[18px]" />}
+              tone="blue"
+              kpi={{
+                label: "إجمالي الحجوزات",
+                value: String(bookings),
+                icon: <CalendarDays className="size-5 text-blue-500" />,
+              }}
+              info={
+                <InfoHint title="الحجوزات — إزاي اتحسبت">
+                  <p>
+                    الأعمدة = حجوزات بدأ تنفيذها كل يوم (يوم بداية الخدمة)، والخط = الإجمالي من أول
+                    بيانات.
+                  </p>
+                </InfoHint>
+              }
             >
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={view.cum}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="day" tickFormatter={dayLabel} fontSize={11} />
-                  <YAxis fontSize={11} width={30} allowDecimals={false} />
+                  <CartesianGrid stroke={grid} vertical={false} />
+                  <XAxis dataKey="day" tickFormatter={dayLabel} tick={axis} tickLine={false} />
+                  <YAxis
+                    tick={axis}
+                    width={30}
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <Tooltip contentStyle={{ direction: "rtl", borderRadius: 12, fontSize: 12 }} />
                   <Bar
                     dataKey="bookings"
                     name="في اليوم"
-                    fill={C.profit}
-                    opacity={0.35}
+                    fill={PALETTE.orange}
+                    opacity={0.3}
                     radius={[4, 4, 0, 0]}
                   />
                   <Line
                     type="monotone"
                     dataKey="cumBookings"
                     name="الإجمالي"
-                    stroke={C.profit}
-                    strokeWidth={2}
+                    stroke={PALETTE.orange}
+                    strokeWidth={2.4}
                     dot={false}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
-            </ChartBox>
+            </FinancialChartCard>
 
-            <ChartBox
+            <FinancialChartCard
               title="إحنا بنعلى ولا لأ؟"
-              sub={`ربح آخر ${cmp} يوم`}
-              big={money(view.cmp.last)}
-              badge={
+              icon={<Target className="size-[18px]" />}
+              controls={
                 <>
-                  {view.cmp.hasPrev ? (
-                    <Delta pct={view.cmp.pct} delta={view.cmp.last - view.cmp.prev} />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      مفيش فترة قبلها للمقارنة لسه
-                    </span>
+                  {view.cmp.hasPrev && (
+                    <PercentageChangeBadge
+                      pct={view.cmp.pct}
+                      delta={view.cmp.last - view.cmp.prev}
+                    />
                   )}
                   {[7, 30].map((n) => (
-                    <Button
-                      key={n}
-                      size="sm"
-                      variant={cmp === n ? "default" : "outline"}
-                      onClick={() => setCmp(n)}
-                    >
+                    <Pill key={n} active={cmp === n} onClick={() => setCmp(n)}>
                       {n} يوم
-                    </Button>
+                    </Pill>
                   ))}
                 </>
               }
-              foot={`الفترة اللي قبلها: ${money(view.cmp.prev)}. الأعمدة ربح كل يوم، والخط متوسط 7 أيام.`}
+              kpi={{
+                label: `ربح آخر ${cmp} يوم`,
+                value: egp(view.cmp.last),
+                icon: <CoinStacksIllustration tone="orange" className="w-7" />,
+              }}
+              info={
+                <InfoHint title="إحنا بنعلى ولا لأ؟ — إزاي اتحسب">
+                  <p>
+                    بنقارن ربح آخر {cmp} يوم بالـ{cmp} يوم اللي قبلهم ({egp(view.cmp.prev)}).
+                    {!view.cmp.hasPrev && " لسه مفيش فترة قبلها للمقارنة."} الأعمدة ربح كل يوم،
+                    والخط متوسط 7 أيام.
+                  </p>
+                </InfoHint>
+              }
             >
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={view.avg}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="day" tickFormatter={dayLabel} fontSize={11} />
-                  <YAxis tickFormatter={short} fontSize={11} width={44} />
-                  <Tooltip {...tip(money)} />
+                  <CartesianGrid stroke={grid} vertical={false} />
+                  <XAxis dataKey="day" tickFormatter={dayLabel} tick={axis} tickLine={false} />
+                  <YAxis
+                    tickFormatter={short}
+                    tick={axis}
+                    width={44}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip {...tip(egp)} />
                   <Bar
                     dataKey="profit"
                     name="ربح اليوم"
-                    fill={C.profit}
-                    opacity={0.35}
+                    fill={PALETTE.orange}
+                    opacity={0.3}
                     radius={[4, 4, 0, 0]}
                   />
                   <Line
                     type="monotone"
                     dataKey="avg"
                     name="متوسط 7 أيام"
-                    stroke={C.profit}
-                    strokeWidth={2}
+                    stroke={PALETTE.orange}
+                    strokeWidth={2.4}
                     dot={false}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
-            </ChartBox>
+            </FinancialChartCard>
 
-            <ChartBox
+            <FinancialChartCard
               title="توقع الكاش"
-              sub="الكاش المتوقع آخر الفترة"
-              big={fc ? money(fc.end) : "—"}
-              foot={
-                fc
-                  ? `من كاش النهارده ${money(fc.opening)} + تحصيل متوقع ${money(fc.totalIn)} − دفع للموردين ${money(fc.totalOut)}. على الحجوزات الموجودة بس — مش شامل الديون ولا المصروفات.${fc.lowest.balance < fc.opening ? ` أقل رصيد متوقع ${money(fc.lowest.balance)} يوم ${fc.lowest.day}.` : ""}`
-                  : "بيتحمل…"
+              icon={<ChartNoAxesCombined className="size-[18px]" />}
+              kpi={{
+                label: "الكاش المتوقع آخر الفترة",
+                value: fc ? egp(fc.end) : "—",
+                icon: <CoinStacksIllustration tone="orange" className="w-7" />,
+              }}
+              info={
+                <InfoHint title="توقع الكاش — إزاي اتحسب">
+                  {fc ? (
+                    <p>
+                      من كاش النهارده {egp(fc.opening)} + تحصيل متوقع {egp(fc.totalIn)} − دفع
+                      للموردين {egp(fc.totalOut)}. على الحجوزات الموجودة بس — مش شامل الديون ولا
+                      المصروفات.
+                      {fc.lowest.balance < fc.opening &&
+                        ` أقل رصيد متوقع ${egp(fc.lowest.balance)} يوم ${fc.lowest.day}.`}
+                    </p>
+                  ) : (
+                    <p>بيتحمل…</p>
+                  )}
+                </InfoHint>
               }
             >
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={fc?.curve ?? []}>
                   <defs>
                     <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={C.cash} stopOpacity={0.35} />
-                      <stop offset="100%" stopColor={C.cash} stopOpacity={0} />
+                      <stop offset="0%" stopColor={PALETTE.blue} stopOpacity={0.3} />
+                      <stop offset="100%" stopColor={PALETTE.blue} stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="day" tickFormatter={dayLabel} fontSize={11} />
-                  <YAxis tickFormatter={short} fontSize={11} width={44} />
-                  <Tooltip {...tip(money)} />
+                  <CartesianGrid stroke={grid} vertical={false} />
+                  <XAxis dataKey="day" tickFormatter={dayLabel} tick={axis} tickLine={false} />
+                  <YAxis
+                    tickFormatter={short}
+                    tick={axis}
+                    width={44}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip {...tip(egp)} />
                   <Area
                     type="stepAfter"
                     dataKey="balance"
                     name="الكاش المتوقع"
-                    stroke={C.cash}
+                    stroke={PALETTE.blue}
                     fill="url(#gc)"
-                    strokeWidth={2}
+                    strokeWidth={2.4}
                   />
                 </AreaChart>
               </ResponsiveContainer>
-            </ChartBox>
+            </FinancialChartCard>
           </div>
 
-          <section className="rounded-2xl border bg-card p-5 shadow-sm">
-            <h3 className="mb-1 text-base font-semibold">الأصول والخصوم والصافي</h3>
-            <p className="mb-4 text-xs text-muted-foreground">
-              كل واحد بخط لوحده خلال آخر {d.series.length} يوم، والنسبة جنبه هي التغيير من أول
-              الفترة.
-            </p>
+          <section
+            className="rounded-2xl border bg-white p-4 shadow-[0_6px_24px_-14px_rgba(23,32,51,.2)] sm:p-5"
+            style={{ borderColor: PALETTE.border }}
+          >
+            <div className="mb-3 flex items-center gap-2">
+              <span className="grid size-9 place-items-center rounded-xl bg-orange-100 text-orange-500">
+                <Layers className="size-[18px]" />
+              </span>
+              <div>
+                <h3 className="text-base font-bold">الأصول والخصوم والصافي</h3>
+                <p className="text-[11px]" style={{ color: PALETTE.muted }}>
+                  كل واحد بخط لوحده من أول يوم فيه بيانات ({d.series.length} يوم)، والنسبة هي
+                  التغيير من أول البيانات.
+                </p>
+              </div>
+            </div>
             <div className="grid gap-4 md:grid-cols-3">
-              {(
-                [
-                  ["أصول الشركة", "assets", C.assets, view.a],
-                  ["الخصوم", "liabilities", C.liab, view.l],
-                  ["الصافي", "net", C.net, view.n],
-                ] as const
-              ).map(([label, key, color, ch]) => (
-                <div key={key} className="rounded-xl border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{label}</span>
-                    <Delta pct={ch.pct} delta={ch.delta} />
-                  </div>
-                  <div className="text-lg font-bold tabular-nums">{money(ch.last)}</div>
-                  <div className="text-[11px] text-muted-foreground tabular-nums">
-                    {ch.delta >= 0 ? "+" : "−"}
-                    {money(Math.abs(ch.delta))} عن أول الفترة
-                  </div>
-                  <div dir="ltr" className="mt-2 h-28">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={d.series}>
-                        <XAxis dataKey="day" hide />
-                        <YAxis hide domain={["auto", "auto"]} />
-                        <Tooltip {...tip(money)} />
-                        <Line
-                          type="monotone"
-                          dataKey={key}
-                          name={label}
-                          stroke={color}
-                          strokeWidth={2}
-                          dot={false}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              ))}
+              <MiniTrendCard
+                label="أصول الشركة"
+                icon={<Landmark className="size-[18px]" />}
+                tone="green"
+                value={view.a.last}
+                pct={view.a.pct}
+                delta={view.a.delta}
+                data={d.series}
+                dataKey="assets"
+              />
+              <MiniTrendCard
+                label="الخصوم"
+                icon={<Wallet className="size-[18px]" />}
+                tone="red"
+                value={view.l.last}
+                pct={view.l.pct}
+                delta={view.l.delta}
+                data={d.series}
+                dataKey="liabilities"
+              />
+              <MiniTrendCard
+                label="الصافي"
+                icon={<Coins className="size-[18px]" />}
+                tone="blue"
+                value={view.n.last}
+                negative={view.n.last < 0}
+                pct={view.n.pct}
+                delta={view.n.delta}
+                data={d.series}
+                dataKey="net"
+              />
             </div>
           </section>
         </>

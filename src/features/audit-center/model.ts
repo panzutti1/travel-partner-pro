@@ -107,6 +107,17 @@ export const ENTITIES: Record<string, EntityInfo> = {
   hr_employees: { module: "hr", noun: ["ملف موظف", "employee file"] },
   strat_plans: { module: "strategy", noun: ["خطة", "plan"] },
   strat_decisions: { module: "strategy", noun: ["قرار", "decision"] },
+  // audited since migration 20261211150000_audit_coverage
+  hotel_bookings: { module: "bookings", noun: ["مرحلة حجز", "booking stage"] },
+  price_approvals: { module: "bookings", noun: ["طلب موافقة على سعر", "price approval"] },
+  cancellation_settlements: {
+    module: "bookings",
+    noun: ["تسوية إلغاء", "cancellation settlement"],
+  },
+  fin_transfer_checks: { module: "finance", noun: ["تأكيد تحويل", "transfer confirmation"] },
+  supplier_cheques: { module: "finance", noun: ["شيك لمورد", "supplier cheque"] },
+  customer_cheques: { module: "finance", noun: ["شيك من عميل", "customer cheque"] },
+  payroll_runs: { module: "hr", noun: ["مسير مرتبات", "payroll run"] },
 };
 
 export const moduleOf = (entity: string): ModuleKey => ENTITIES[entity]?.module ?? "other";
@@ -253,6 +264,11 @@ const STATUS_KIND: Record<string, { kind: ActionKind; verb: Pair }> = {
   posted: { kind: "confirm", verb: ["اعتمد", "Posted"] },
   approved: { kind: "approve", verb: ["وافق على", "Approved"] },
   rejected: { kind: "reject", verb: ["رفض", "Rejected"] },
+  executed: { kind: "financial", verb: ["نفّذ", "Executed"] },
+  done: { kind: "approve", verb: ["قفل", "Closed"] },
+  bounced: { kind: "reverse", verb: ["سجّل ارتداد", "Bounced"] },
+  hotel_confirmation: { kind: "update", verb: ["بعت للفندق / المورد", "Sent to the hotel"] },
+  checked_in: { kind: "confirm", verb: ["سجّل تسكين", "Checked in"] },
 };
 /** status values that turn an update into a sensitive event (kept in step with `sensitiveOr`) */
 export const SENSITIVE_STATUSES = [
@@ -262,6 +278,9 @@ export const SENSITIVE_STATUSES = [
   "archived",
   "approved",
   "rejected",
+  "executed",
+  "done",
+  "bounced",
 ];
 
 const FIN_ENTITIES = [
@@ -274,6 +293,12 @@ const FIN_ENTITIES = [
   "reservation_extra_costs",
   "reservation_stay_costs",
   "reservation_transfer_costs",
+  "fin_transfer_checks",
+  "supplier_cheques",
+  "customer_cheques",
+  "payroll_runs",
+  "price_approvals",
+  "cancellation_settlements",
 ];
 const SETTINGS_ENTITIES = ["company_profile", "currencies", "payment_methods"];
 const USER_ENTITIES = ["profiles", "profile", "access_roles"];
@@ -297,8 +322,10 @@ export const changesOf = (r: Pick<AuditRow, "details">): Changes => {
     ? (d.changes as Changes)
     : {};
 };
+/** the new value of `status` (or of `stage` on hotel_bookings) */
 const statusAfter = (r: AuditRow): string | null => {
-  const s = changesOf(r)["status"] as { after?: unknown } | undefined;
+  const c = changesOf(r);
+  const s = (c["status"] ?? c["stage"]) as { after?: unknown } | undefined;
   return r.action === "md_update" && s && typeof s.after === "string" ? s.after : null;
 };
 const activeAfter = (r: AuditRow): boolean | null => {
@@ -406,6 +433,7 @@ export function sensitiveOr(): string {
     `entity.in.${list([...FIN_ENTITIES, ...SETTINGS_ENTITIES, ...USER_ENTITIES])}`,
     `action.in.${list(["md_delete", ...named])}`,
     `and(action.eq.md_update,details->changes->status->>after.in.${list(SENSITIVE_STATUSES)})`,
+    `and(action.eq.md_update,details->changes->status.is.null,details->changes->stage->>after.in.${list(SENSITIVE_STATUSES)})`,
     `and(action.eq.md_update,entity.in.${list([...BOOKING_ENTITIES, "parties"])},or(${money}))`,
   ].join(",");
 }
@@ -425,11 +453,15 @@ export function kindOr(kind: ActionKind): string {
   if (kind === "delete") parts.push("action.eq.md_delete");
   if (kind === "update")
     parts.push(
-      `and(action.eq.md_update,or(details->changes->status.is.null,details->changes->status->>after.not.in.${list(SPECIAL_STATUSES)}))`,
+      `and(action.eq.md_update,or(details->changes->status->>after.not.in.${list(SPECIAL_STATUSES)},and(details->changes->status.is.null,or(details->changes->stage.is.null,details->changes->stage->>after.not.in.${list(SPECIAL_STATUSES)}))))`,
     );
   const st = STATUS_BY_KIND(kind);
-  if (st.length)
+  if (st.length) {
     parts.push(`and(action.eq.md_update,details->changes->status->>after.in.${list(st)})`);
+    parts.push(
+      `and(action.eq.md_update,details->changes->status.is.null,details->changes->stage->>after.in.${list(st)})`,
+    );
+  }
   if (kind === "other") {
     const known = ["md_insert", "md_update", "md_delete", ...Object.keys(NAMED)];
     parts.push(`action.not.in.${list(known)}`);
@@ -608,6 +640,60 @@ export const FIELDS: Record<string, Pair> = {
   margin_floor: ["الحد الأدنى للربح", "Minimum margin"],
   room_lines: ["الغرف", "Rooms"],
   return_date: ["ميعاد الرجوع", "Return date"],
+  stage: ["المرحلة", "Stage"],
+  sent_to_hotel_at: ["وقت الإرسال للفندق", "Sent to hotel at"],
+  sent_to_hotel_by: ["بعته للفندق", "Sent to hotel by"],
+  hotel_confirmed_at: ["وقت تأكيد الفندق", "Hotel confirmed at"],
+  hotel_confirmed_by: ["سجّل تأكيد الفندق", "Hotel confirmed by"],
+  checked_in_at: ["وقت التسكين", "Checked in at"],
+  checked_in_by: ["سجّل التسكين", "Checked in by"],
+  checked_out_at: ["وقت المغادرة", "Checked out at"],
+  checked_out_by: ["سجّل المغادرة", "Checked out by"],
+  no_show_at: ["وقت «لم يحضر»", "No-show at"],
+  no_show_by: ["سجّل «لم يحضر»", "No-show by"],
+  no_show_note: ["ملاحظة «لم يحضر»", "No-show note"],
+  credit_approved_at: ["وقت الموافقة على الكريديت", "Credit approved at"],
+  credit_approved_by: ["وافق على الكريديت", "Credit approved by"],
+  credit_note: ["ملاحظة الكريديت", "Credit note"],
+  supplier_due_date: ["ميعاد الدفع للمورد", "Supplier due date"],
+  refund_document_id: ["سند الرد", "Refund voucher"],
+  refunded_at: ["وقت الرد", "Refunded at"],
+  occ_rooms: ["الغرف المسكّنة", "Rooms occupied"],
+  occ_guests: ["النزلاء المسكّنين", "Guests occupied"],
+  issues: ["المشاكل", "Issues"],
+  line: ["السطر", "Line"],
+  requested_by: ["طلبه", "Requested by"],
+  requested_at: ["وقت الطلب", "Requested at"],
+  decided_by: ["قرّر", "Decided by"],
+  decided_at: ["وقت القرار", "Decided at"],
+  decision: ["القرار", "Decision"],
+  decision_note: ["ملاحظة القرار", "Decision note"],
+  amend_why: ["سبب التعديل", "Amendment reason"],
+  proposed: ["المقترح", "Proposed"],
+  sell: ["البيع", "Selling price"],
+  paid: ["المدفوع", "Paid"],
+  proposed_customer_fee: ["غرامة العميل المقترحة", "Proposed customer fee"],
+  way: ["الطريقة", "Way"],
+  refund_amount: ["مبلغ الرد", "Refund amount"],
+  purpose: ["الغرض", "Purpose"],
+  category: ["التصنيف", "Category"],
+  payee_name: ["اسم المستفيد", "Payee"],
+  payee_bank: ["بنك المستفيد", "Payee bank"],
+  payee_account: ["حساب المستفيد", "Payee account"],
+  source_kind: ["الدفع من", "Paid from"],
+  executed_by: ["نفّذه", "Executed by"],
+  executed_at: ["وقت التنفيذ", "Executed at"],
+  pay_by: ["ميعاد الدفع", "Pay by"],
+  reviewed_at: ["وقت المراجعة", "Reviewed at"],
+  reviewed_by: ["راجعه", "Reviewed by"],
+  cheque_no: ["رقم الشيك", "Cheque no."],
+  due_date: ["ميعاد الاستحقاق", "Due date"],
+  drawer_name: ["الساحب", "Drawer"],
+  payee: ["المستفيد", "Payee"],
+  bounce_reason: ["سبب الارتداد", "Bounce reason"],
+  cleared_on: ["يوم الصرف", "Cleared on"],
+  deposited_on: ["يوم الإيداع", "Deposited on"],
+  month: ["الشهر", "Month"],
 };
 
 /** columns that mean nothing to a manager — never shown */
@@ -629,11 +715,17 @@ export const HIDDEN = new Set([
   "stay_id",
   "extra_id",
   "transfer_id",
+  "parent",
+  "masked",
+  "base_sig",
+  "amend_fn",
+  "clear_key",
+  "last_alert",
 ]);
 
 /** cost / margin data — shown only to who may see supplier costs */
 export const isCostKey = (k: string) =>
-  /(^|_)(cost|costs|margin|profit|floor)(_|$)|^min_|_min_|unit_cost|cost_unit|cost_note/.test(k);
+  /(^|_)(cost|costs|margin|profit|floor)(_|$)|^min_|_min_|supplier_(fee|paid)/.test(k);
 const costEntity = (e: string) => /_costs$/.test(e) || e === "service_offer_costs";
 
 export const fieldLabel = (k: string, lang: Lang) =>
@@ -679,9 +771,29 @@ const VALUES: Record<string, Pair> = {
   insurance: ["تأمين", "Insurance"],
   adult: ["بالغ", "Adult"],
   child: ["طفل", "Child"],
+  awaiting: ["مستني", "Awaiting"],
+  hotel_confirmation: ["مستني تأكيد الفندق", "Awaiting hotel confirmation"],
+  checked_in: ["سكن", "Checked in"],
+  executed: ["اتنفذ", "Executed"],
+  done: ["اتقفل", "Closed"],
+  cleared: ["اتسوّى", "Cleared"],
+  registered: ["متسجل", "Registered"],
+  in_hand: ["في الخزنة", "In hand"],
+  deposited: ["اتودع", "Deposited"],
+  endorsed: ["اتظهّر", "Endorsed"],
+  bounced: ["مرتد", "Bounced"],
+  legal: ["إجراء قانوني", "Legal action"],
+  returned: ["اترجع", "Returned"],
+  issued: ["اتصرف", "Issued"],
+  customer_withdrawal: ["سحب رصيد عميل", "Customer withdrawal"],
+  supplier_deposit: ["تحويل لمورد على حجز", "Supplier deposit"],
+  supplier_balance: ["رصيد لمورد", "Supplier balance"],
+  booking: ["حجز", "Booking"],
 };
 const ENUM_KEYS = new Set([
   "status",
+  "stage",
+  "purpose",
   "kind",
   "payment_mode",
   "side",
@@ -819,7 +931,7 @@ export function factLines(
       : r.action === "md_delete"
         ? isObj(d["before"])
           ? d["before"]
-          : {}
+          : changesOf(r)
         : r.action === "md_update"
           ? {}
           : d;

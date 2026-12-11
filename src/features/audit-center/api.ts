@@ -51,6 +51,20 @@ async function rowsIn<T>(table: string, cols: string, col: string, ids: string[]
 
 const COLS = "id,action,entity,entity_id,actor_id,created_at,details";
 
+/* `audit_feed` (migration 20261211150000_audit_coverage) strips cost keys for readers without
+   supplier_costs.view. Until that migration is applied the page falls back to the raw table. */
+let feed: "audit_feed" | "audit_log" | null = null;
+async function source(): Promise<void> {
+  if (feed) return;
+  const { error } = await supabase.from("audit_feed").select("id").limit(1);
+  feed =
+    error && /PGRST205|42P01|audit_feed/.test(`${error.code} ${error.message}`)
+      ? "audit_log"
+      : "audit_feed";
+}
+// same columns either way
+const feedFrom = () => supabase.from((feed ?? "audit_feed") as "audit_feed");
+
 export type AuditFilters = {
   from: string; // Cairo day
   to: string;
@@ -79,6 +93,7 @@ export const emptyFilters = (from: string, to: string): AuditFilters => ({
 export type PeopleData = { people: Record<string, Person>; roles: Record<string, string> };
 
 export async function loadPeople(): Promise<PeopleData> {
+  await source();
   const [p, a, r] = await Promise.all([
     supabase.from("profiles").select("id,full_name,avatar_path"),
     db
@@ -100,9 +115,10 @@ export async function loadPeople(): Promise<PeopleData> {
 
 const clean = (q: string) => q.replace(/[,()*%\\"]/g, " ").trim();
 
-async function recordIds(q: string): Promise<string[]> {
+type Found = { ids: string[]; res: string[]; party: string[] };
+async function recordIds(q: string): Promise<Found> {
   const s = clean(q);
-  if (s.length < 2) return [];
+  if (s.length < 2) return { ids: [], res: [], party: [] };
   const like = `%${s}%`;
   const one = async <T extends { id: string }>(table: string, cols: string, or: string) => {
     try {
@@ -143,7 +159,7 @@ async function recordIds(q: string): Promise<string[]> {
     "stay_id",
     stays.map((x) => x.id),
   );
-  return [
+  const ids = [
     ...resIds,
     ...partyIds,
     ...hotelIds,
@@ -166,14 +182,14 @@ async function recordIds(q: string): Promise<string[]> {
       .flat()
       .map((x) => x.id),
   ].slice(0, 300);
+  return { ids, res: resIds.slice(0, 100), party: partyIds.slice(0, 100) };
 }
 
 /* ───────────── the list ───────────── */
 
 type Q = ReturnType<typeof base>;
 function base(count: boolean, head = false) {
-  return supabase
-    .from("audit_log")
+  return feedFrom()
     .select(COLS, count ? { count: "exact", head } : undefined)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
@@ -214,9 +230,15 @@ async function applyFilters(
   }
   if (f.record.trim()) {
     const s = clean(f.record);
-    const ids = await recordIds(f.record);
+    const found = await recordIds(f.record);
     const text = ["key", "name", "code", "ref"].map((k) => `details->>${k}.ilike.*${s}*`);
-    x = x.or([...(ids.length ? [`entity_id.in.(${ids.join(",")})`] : []), ...text].join(","));
+    const parts = [...text];
+    if (found.ids.length) parts.push(`entity_id.in.(${found.ids.join(",")})`);
+    // rows that only carry their booking / party in details.parent (cost lines, stages, approvals…)
+    if (found.res.length)
+      parts.push(`details->parent->>reservation_id.in.(${found.res.join(",")})`);
+    if (found.party.length) parts.push(`details->parent->>party_id.in.(${found.party.join(",")})`);
+    x = x.or(parts.join(","));
   }
   return { q: x };
 }
@@ -293,11 +315,11 @@ export async function loadSummary(
 
 /** distinct employees who did something on a Cairo day */
 export async function activeOn(day: string): Promise<number> {
+  await source();
   const [s, e] = cairoDayRange(day);
   const seen = new Set<string>();
   for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await supabase
-      .from("audit_log")
+    const { data, error } = await feedFrom()
       .select("actor_id")
       .gte("created_at", s)
       .lt("created_at", e)
@@ -313,8 +335,8 @@ export async function activeOn(day: string): Promise<number> {
 
 /** first day the log holds anything (Cairo) — no comparison before it */
 export async function firstLogDay(): Promise<string | null> {
-  const { data } = await supabase
-    .from("audit_log")
+  await source();
+  const { data } = await feedFrom()
     .select("created_at")
     .order("created_at", { ascending: true })
     .limit(1);
@@ -326,7 +348,7 @@ export async function firstLogDay(): Promise<string | null> {
 
 /** the other rows written by the same person in the same database step (same instant) */
 export async function sameOperation(r: AuditRow): Promise<AuditRow[]> {
-  let q = supabase.from("audit_log").select(COLS).eq("created_at", r.created_at).neq("id", r.id);
+  let q = feedFrom().select(COLS).eq("created_at", r.created_at).neq("id", r.id);
   q = r.actor_id ? q.eq("actor_id", r.actor_id) : q.is("actor_id", null);
   const { data } = await q.order("id").limit(60);
   return (data ?? []) as AuditRow[];
@@ -415,6 +437,37 @@ export async function resolveRecords(
     const d = r.details as { changes?: Ch } | null;
     return d?.changes ?? {};
   };
+  // parent links kept by md_private.audit since migration 20261211150000_audit_coverage
+  type Pa = {
+    reservation_id?: unknown;
+    stay_id?: unknown;
+    extra_id?: unknown;
+    transfer_id?: unknown;
+    document_id?: unknown;
+    party_id?: unknown;
+    accommodation_id?: unknown;
+  };
+  const pa = (r: AuditRow): Pa => (r.details as { parent?: Pa } | null)?.parent ?? {};
+  const [pExtras, pStays, pTransfers] = await Promise.all([
+    rowsIn<{ id: string; reservation_id: string }>(
+      "reservation_extras",
+      "id,reservation_id",
+      "id",
+      rows.map((r) => str(pa(r).extra_id) ?? ""),
+    ),
+    rowsIn<{ id: string; reservation_id: string }>(
+      "reservation_stays",
+      "id,reservation_id",
+      "id",
+      rows.map((r) => str(pa(r).stay_id) ?? ""),
+    ),
+    rowsIn<{ id: string; reservation_id: string }>(
+      "reservation_transfers",
+      "id,reservation_id",
+      "id",
+      rows.map((r) => str(pa(r).transfer_id) ?? ""),
+    ),
+  ]);
   // children → parents (live rows first, then what an insert stored)
   const [
     extras,
@@ -637,6 +690,15 @@ export async function resolveRecords(
         if (r.entity === "parties") w.party = id;
       }
     }
+    const p = pa(r);
+    const viaChild =
+      pExtras.find((x) => x.id === str(p.extra_id))?.reservation_id ??
+      pStays.find((x) => x.id === str(p.stay_id))?.reservation_id ??
+      pTransfers.find((x) => x.id === str(p.transfer_id))?.reservation_id;
+    w.res ??= str(p.reservation_id) ?? viaChild ?? undefined;
+    w.doc ??= str(p.document_id) ?? undefined;
+    w.party ??= str(p.party_id) ?? undefined;
+    w.hotel ??= str(p.accommodation_id) ?? undefined;
     want[r.id] = w;
   }
   const all = Object.values(want);
@@ -679,6 +741,28 @@ export async function resolveRecords(
     ),
     rowsIn<Named>("strat_plans", "id,name", "id", ids("strat_plans")),
   ]);
+  // records with their own number come first (the booking goes in the second line)
+  const [cCheques, sCheques, payroll] = await Promise.all([
+    rowsIn<{ id: string; ref: string }>(
+      "customer_cheques",
+      "id,ref",
+      "id",
+      ids("customer_cheques"),
+    ),
+    rowsIn<{ id: string; ref: string }>(
+      "supplier_cheques",
+      "id,ref",
+      "id",
+      ids("supplier_cheques"),
+    ),
+    rowsIn<{ id: string; month: string }>("payroll_runs", "id,month", "id", ids("payroll_runs")),
+  ]);
+  const ownRef: Record<string, string> = {
+    ...m(cCheques, (x) => x.ref),
+    ...m(sCheques, (x) => x.ref),
+    ...m(requests, (x) => x.ref),
+    ...m(payroll, (x) => x.month.slice(0, 7)),
+  };
   const R = m(res, (x) => x);
   const P = m(parties, (x) => x);
   const H = m(hotels, (x) => x);
@@ -705,7 +789,16 @@ export async function resolveRecords(
     const pp = w.party ? P[w.party] : undefined;
     const hh = w.hotel ? H[w.hotel] : undefined;
     const aa = w.account ? A[w.account] : undefined;
-    if (b) {
+    const mine = r.entity_id ? ownRef[r.entity_id] : undefined;
+    if (mine) {
+      // a cheque / transfer request / payroll run: its own number, the booking under it
+      rec = {
+        label: mine,
+        noun,
+        sub: b ? `${nounOf("reservations", lang)} ${b.ref}` : undefined,
+        ...(b ? { link: { to: "/booking-stages", search: { open: b.id } } } : {}),
+      };
+    } else if (b) {
       rec = {
         label: b.ref,
         noun,
@@ -749,9 +842,6 @@ export async function resolveRecords(
       }
     } else if (aa) {
       rec = { label: aa.name, noun, link: { to: "/cash-balances", search: { account: aa.id } } };
-    } else if (r.entity === "transfer_requests") {
-      const t = requests.find((x) => x.id === r.entity_id);
-      if (t) rec = { label: t.ref, noun };
     } else if (r.entity === "strat_plans") {
       const t = plans.find((x) => x.id === r.entity_id);
       if (t) rec = { label: t.name, noun };

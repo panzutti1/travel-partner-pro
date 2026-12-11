@@ -1137,14 +1137,17 @@ function Details({
           ) : (
             <Empty>{tr("العملية دي ماحفظتش تفاصيل.", "This activity stored no details.")}</Empty>
           )}
-          {!canSeeCost && (diff.some((d) => d.masked) || facts.some((x) => x.masked)) && (
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {tr(
-                "بيانات التكلفة مخفية حسب صلاحياتك.",
-                "Cost data is hidden for your permissions.",
-              )}
-            </p>
-          )}
+          {!canSeeCost &&
+            ((r.details as { masked?: boolean } | null)?.masked === true ||
+              diff.some((d) => d.masked) ||
+              facts.some((x) => x.masked)) && (
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {tr(
+                  "بيانات التكلفة مخفية حسب صلاحياتك.",
+                  "Cost data is hidden for your permissions.",
+                )}
+              </p>
+            )}
         </Section>
 
         {/* C */}

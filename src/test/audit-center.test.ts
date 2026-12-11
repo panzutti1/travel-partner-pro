@@ -176,3 +176,71 @@ describe("filters and comparisons", () => {
     ]);
   });
 });
+
+describe("tables audited since 20261211150000_audit_coverage", () => {
+  it("a booking stage change reads like the status", () => {
+    const sent = row({
+      entity: "hotel_bookings",
+      entity_id: null,
+      details: { changes: { stage: { before: "awaiting", after: "hotel_confirmation" } } },
+    });
+    expect(classify(sent)).toMatchObject({
+      kind: "update",
+      verb: "بعت للفندق / المورد",
+      sensitive: false,
+    });
+    const cancelled = row({
+      entity: "hotel_bookings",
+      entity_id: null,
+      details: { changes: { stage: { before: "confirmed", after: "cancelled" } } },
+    });
+    expect(classify(cancelled)).toMatchObject({ kind: "cancel", sensitive: true });
+    expect(moduleOf("hotel_bookings")).toBe("bookings");
+  });
+
+  it("GM decisions, executed transfers and cheques are sensitive", () => {
+    const ok = row({
+      entity: "price_approvals",
+      details: { changes: { status: { before: "pending", after: "approved" } } },
+    });
+    expect(classify(ok)).toMatchObject({ kind: "approve", sensitive: true });
+    const paid = row({
+      entity: "transfer_requests",
+      details: { changes: { status: { before: "approved", after: "executed" } } },
+    });
+    expect(classify(paid)).toMatchObject({ kind: "financial", sensitive: true });
+    expect(classify(row({ action: "md_insert", entity: "customer_cheques" })).sensitive).toBe(true);
+  });
+
+  it("a delete written by the new trigger keeps the row in changes", () => {
+    const del = row({
+      action: "md_delete",
+      entity: "reservation_guests",
+      details: {
+        key: "g",
+        changes: { full_name: "منى", age: 30 },
+        parent: { reservation_id: "x" },
+      },
+    });
+    expect(classify(del)).toMatchObject({ kind: "delete", sensitive: true });
+    expect(factLines(del, { lang: "ar", canSeeCost: true }).map((f) => f.key)).toEqual([
+      "full_name",
+      "age",
+    ]);
+    const old = row({
+      action: "md_delete",
+      entity: "stay_rate_rooms",
+      details: { before: { weekday_price: 900 } },
+    });
+    expect(factLines(old, { lang: "ar", canSeeCost: true }).map((f) => f.key)).toEqual([
+      "weekday_price",
+    ]);
+  });
+
+  it("server filters cover stage the same way", () => {
+    expect(kindOr("cancel")).toContain("details->changes->stage->>after.in.(cancelled)");
+    expect(sensitiveOr()).toContain("details->changes->stage->>after.in.");
+    for (const s of [kindOr("update"), kindOr("financial"), sensitiveOr()])
+      expect(s.split("(").length).toBe(s.split(")").length);
+  });
+});

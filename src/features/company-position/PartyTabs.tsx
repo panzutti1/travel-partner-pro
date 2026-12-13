@@ -550,24 +550,14 @@ export function BothTab() {
           onClearExtra={() => setSel(null)}
           cols={[
             {
-              head: "عليه كعميل",
-              cell: (r) => <Money v={r.debt} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.debt)} strong />,
+              head: "لينا عنده",
+              cell: (r) => <Money v={r.debt + r.balance} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.debt + r.balance)} strong />,
             },
             {
-              head: "له كعميل",
-              cell: (r) => <Money v={r.credit} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.credit)} strong />,
-            },
-            {
-              head: "علينا كمورد",
-              cell: (r) => <Money v={r.owed} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.owed)} strong />,
-            },
-            {
-              head: "رصيدنا عنده",
-              cell: (r) => <Money v={r.balance} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.balance)} strong />,
+              head: "علينا له",
+              cell: (r) => <Money v={r.credit + r.owed} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.credit + r.owed)} strong />,
             },
             {
               head: "الصافي",

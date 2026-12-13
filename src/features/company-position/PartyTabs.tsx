@@ -381,7 +381,7 @@ export function SuppliersTab() {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle="حجوزات بدأ تنفيذها فقط — دوس عشان تفلتر"
+            subtitle="زي صفحة المورد: حجوزات بدأت بعد المقدم والمقاصة — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox
@@ -398,7 +398,7 @@ export function SuppliersTab() {
             pct={null}
             subtitle={
               <>
-                رصيد <bdi className="whitespace-nowrap">{egp(bal)}</bdi> + تأمين{" "}
+                رصيد ومقدم <bdi className="whitespace-nowrap">{egp(bal)}</bdi> + تأمين{" "}
                 <bdi className="whitespace-nowrap">{egp(ins)}</bdi> — دوس عشان تفلتر
               </>
             }
@@ -427,7 +427,11 @@ export function SuppliersTab() {
           open={(r) => void nav({ to: "/suppliers", search: { id: r.id } as never })}
           extra={sel === "owed" ? (r) => r.owed > 0 : sel === "held" ? (r) => r.held > 0 : null}
           extraLabel={
-            sel === "owed" ? "علينا لهم" : sel === "held" ? "لينا عندهم رصيد أو تأمين" : null
+            sel === "owed"
+              ? "علينا لهم"
+              : sel === "held"
+                ? "لينا عندهم رصيد أو مقدم أو تأمين"
+                : null
           }
           onClearExtra={() => setSel(null)}
           cols={[
@@ -437,7 +441,7 @@ export function SuppliersTab() {
               total: (x) => <Money v={sumBy(x, (r) => r.owed)} strong />,
             },
             {
-              head: "رصيد عنده",
+              head: "رصيد ومقدم عنده",
               cell: (r) => <Money v={r.balance} />,
               total: (x) => <Money v={sumBy(x, (r) => r.balance)} strong />,
             },

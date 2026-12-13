@@ -16,13 +16,13 @@ export const sum = (o: object) =>
 export const ASSET_LINES: { key: keyof PositionAssets; label: string }[] = [
   { key: "customers", label: "مديونية العملاء على الحجوزات" },
   { key: "customers_opening", label: "مديونية العملاء (رصيد افتتاحي وإضافات)" },
-  { key: "suppliers_held", label: "التأمين والرصيد عند الموردين" },
+  { key: "suppliers_held", label: "التأمين والرصيد والمقدم عند الموردين" },
   { key: "cash", label: "أرصدة البنوك والخزن" },
   { key: "custody", label: "عهد وسلف عند الموظفين" },
 ];
 export const LIABILITY_LINES: { key: keyof PositionLiabilities; label: string }[] = [
   { key: "customers_credit", label: "رصيد العملاء عندنا" },
-  { key: "suppliers_owed", label: "علينا للموردين (حجوزات بدأ تنفيذها)" },
+  { key: "suppliers_owed", label: "علينا للموردين (زي صفحة المورد)" },
   { key: "suppliers_opening", label: "علينا للموردين (رصيد افتتاحي وإضافات)" },
   { key: "salaries", label: "مرتبات مستحقة" },
   { key: "taxes", label: "ضرائب مستحقة" },

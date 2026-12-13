@@ -1,4 +1,4 @@
--- Rollback-only. Run AFTER the text of 20261214002500_company_position_customer_prepaid.sql in the same call.
+-- Rollback-only. Run AFTER the text of 20261213223134_company_position_customer_prepaid.sql in the same call.
 -- Before the migration: CREATE TEMP TABLE cp_before AS SELECT ops_private.company_position(30) j; (GM claims set first)
 DO $t$
 DECLARE b jsonb; a jsonb; p jsonb; rows_debt numeric; rows_credit numeric; rows_pre numeric; r text; denied boolean := false;

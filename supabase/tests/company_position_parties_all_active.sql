@@ -1,0 +1,4 @@
+-- Rollback-only. Run AFTER the text of 20261214004500_company_position_parties_all_active.sql in the same call.
+-- Before the migration: CREATE TEMP TABLE pb AS SELECT ops_private.company_position_parties() AS j, ops_private.company_position(30)->'now' AS n;
+-- Checks: rows only ADD (zero rows), sums of debt / credit / owed / held unchanged, the boxes (company_position now) identical, non-GM refused.
+-- Production run 2026-12-14: customers 45 -> 67 (22 zero), suppliers 16 -> 23 (7 zero), sums and boxes identical.

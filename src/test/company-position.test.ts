@@ -141,6 +141,7 @@ describe("company position sections", () => {
     name: id,
     debt,
     credit,
+    prepaid: 0,
     net: debt - credit,
   });
   const s = (id: string, owed: number, held = 0, insurance = 0) => ({

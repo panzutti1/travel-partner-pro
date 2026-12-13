@@ -14,14 +14,15 @@ export const sum = (o: object) =>
   r2(Object.values(o).reduce((s: number, v) => s + Number(v || 0), 0));
 
 export const ASSET_LINES: { key: keyof PositionAssets; label: string }[] = [
-  { key: "customers", label: "مديونية العملاء على الحجوزات" },
+  { key: "customers", label: "مديونية العملاء على حجوزات بدأت" },
   { key: "customers_opening", label: "مديونية العملاء (رصيد افتتاحي وإضافات)" },
   { key: "suppliers_held", label: "التأمين والرصيد والمقدم عند الموردين" },
   { key: "cash", label: "أرصدة البنوك والخزن" },
   { key: "custody", label: "عهد وسلف عند الموظفين" },
 ];
 export const LIABILITY_LINES: { key: keyof PositionLiabilities; label: string }[] = [
-  { key: "customers_credit", label: "رصيد العملاء عندنا" },
+  { key: "customers_credit", label: "رصيد العملاء عندنا (حر)" },
+  { key: "customers_prepaid", label: "مقدم العملاء على حجوزات لسه ما بدأتش" },
   { key: "suppliers_owed", label: "علينا للموردين (زي صفحة المورد)" },
   { key: "suppliers_opening", label: "علينا للموردين (رصيد افتتاحي وإضافات)" },
   { key: "salaries", label: "مرتبات مستحقة" },

@@ -288,7 +288,7 @@ export function CustomersTab() {
             icon={<Landmark className="size-5" />}
             illustration={<BankIllustration className="w-full" />}
             pct={null}
-            subtitle="اللي العملاء عليهم لينا (حجوزات + رصيد افتتاحي) — دوس عشان تفلتر"
+            subtitle="اللي العملاء عليهم لينا على حجوزات بدأت + رصيد افتتاحي — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox
@@ -303,7 +303,7 @@ export function CustomersTab() {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle="فلوس العملاء اللي لينا عندنا ولسه ما اتخصمتش من حجز — دوس عشان تفلتر"
+            subtitle="رصيدهم الحر + اللي دفعوه على حجوزات لسه ما بدأتش (علينا ليهم لحد ما التنفيذ يبدأ) — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox on={false} label="الصافي — إظهار كل العملاء" onClick={() => setSel(null)}>
@@ -340,6 +340,11 @@ export function CustomersTab() {
               head: "له عندنا",
               cell: (r) => <Money v={r.credit} />,
               total: (x) => <Money v={sumBy(x, (r) => r.credit)} strong />,
+            },
+            {
+              head: "منه مقدم على حجوزات لسه ما بدأتش",
+              cell: (r) => <Money v={r.prepaid} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.prepaid)} strong />,
             },
             {
               head: "الصافي",

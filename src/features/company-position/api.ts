@@ -12,6 +12,8 @@ export type PositionAssets = {
 };
 export type PositionLiabilities = {
   customers_credit: number;
+  /** customers' money on bookings that did not start yet (a liability) */
+  customers_prepaid: number;
   suppliers_owed: number;
   suppliers_opening: number;
   salaries: number;
@@ -65,7 +67,16 @@ export function companyPositionQuery(days: number) {
   });
 }
 
-export type CustomerRow = { id: string; name: string; debt: number; credit: number; net: number };
+export type CustomerRow = {
+  id: string;
+  name: string;
+  debt: number;
+  /** free credit + prepaid */
+  credit: number;
+  /** the part of `credit` paid on bookings that did not start yet */
+  prepaid: number;
+  net: number;
+};
 export type SupplierRow = {
   id: string;
   name: string;
@@ -93,6 +104,7 @@ export function companyPositionPartiesQuery(enabled: boolean) {
           ...x,
           debt: n(x.debt),
           credit: n(x.credit),
+          prepaid: n(x.prepaid),
           net: n(x.net),
         })),
         suppliers: (d.suppliers ?? []).map((x) => ({

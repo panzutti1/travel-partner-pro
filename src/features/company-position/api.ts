@@ -78,7 +78,7 @@ export type CustomerRow = {
   /** the part of `credit` paid on bookings that did not start yet */
   prepaid: number;
   net: number;
-  /** parts of `debt` (migration 20261215010000): remaining on started bookings / opening balances and additions */
+  /** parts of `debt` (migration 20261214235820): remaining on started bookings / opening balances and additions */
   bk?: number;
   opening?: number;
   /** the free part of `credit` (credit − prepaid) */

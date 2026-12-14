@@ -1,4 +1,4 @@
--- Rollback-only: run after the text of migration 20261215010000_company_position_parties_parts, as a general manager.
+-- Rollback-only: run after the text of migration 20261214235820_company_position_parties_parts, as a general manager.
 -- Every customer part adds up to its line of the cards (company_position.now).
 begin;
 select set_config('request.jwt.claims', '{"sub":"e4902204-e23b-4e4e-b899-d18a0564ec87","role":"authenticated"}', true);

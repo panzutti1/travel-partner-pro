@@ -140,7 +140,7 @@ function Records({ item, recs }: { item: Item; recs: Rec[] }) {
   if (missing)
     return (
       <p className="rounded-xl border border-dashed p-3 text-xs text-muted-foreground">
-        تفصيل الرقم ده لكل عميل محتاج تحديث قاعدة البيانات (migration 20261215010000) — لسه ما
+        تفصيل الرقم ده لكل عميل محتاج تحديث قاعدة البيانات (migration 20261214235820) — لسه ما
         اتطبقش.
       </p>
     );

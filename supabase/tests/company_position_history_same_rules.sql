@@ -1,5 +1,5 @@
 -- Rollback-only: the past days of «المركز المالي» use the same rules as today's cards.
--- Run after the migration text 20261215000000_company_position_history_same_rules, as a general manager
+-- Run after the migration text 20261214231907_company_position_history_same_rules, as a general manager
 -- (set request.jwt.claims to a GM's sub first). Ran on production 2026-12-15 inside BEGIN … ROLLBACK.
 BEGIN;
 DO $$

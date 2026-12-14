@@ -117,6 +117,7 @@ import { Route as AuthenticatedTravelVouchersRouteImport } from './routes/_authe
 import { Route as AuthenticatedTrialBalanceRouteImport } from './routes/_authenticated/trial-balance'
 import { Route as AuthenticatedVoucherSettingsRouteImport } from './routes/_authenticated/voucher-settings'
 import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
+import { Route as AuthenticatedWebListingsRouteImport } from './routes/_authenticated/web-listings'
 import { Route as AuthenticatedWebRequestsRouteImport } from './routes/_authenticated/web-requests'
 import { Route as AuthenticatedWebsiteRouteImport } from './routes/_authenticated/website'
 import { Route as AuthenticatedWhtForm41RouteImport } from './routes/_authenticated/wht-form41'
@@ -726,6 +727,12 @@ const AuthenticatedVouchersRoute = AuthenticatedVouchersRouteImport.update({
   path: '/vouchers',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWebListingsRoute =
+  AuthenticatedWebListingsRouteImport.update({
+    id: '/web-listings',
+    path: '/web-listings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedWebRequestsRoute =
   AuthenticatedWebRequestsRouteImport.update({
     id: '/web-requests',
@@ -930,6 +937,7 @@ export interface FileRoutesByFullPath {
   '/trial-balance': typeof AuthenticatedTrialBalanceRoute
   '/voucher-settings': typeof AuthenticatedVoucherSettingsRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
+  '/web-listings': typeof AuthenticatedWebListingsRoute
   '/web-requests': typeof AuthenticatedWebRequestsRoute
   '/website': typeof AuthenticatedWebsiteRoute
   '/wht-form41': typeof AuthenticatedWhtForm41Route
@@ -1057,6 +1065,7 @@ export interface FileRoutesByTo {
   '/trial-balance': typeof AuthenticatedTrialBalanceRoute
   '/voucher-settings': typeof AuthenticatedVoucherSettingsRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
+  '/web-listings': typeof AuthenticatedWebListingsRoute
   '/web-requests': typeof AuthenticatedWebRequestsRoute
   '/website': typeof AuthenticatedWebsiteRoute
   '/wht-form41': typeof AuthenticatedWhtForm41Route
@@ -1187,6 +1196,7 @@ export interface FileRoutesById {
   '/_authenticated/trial-balance': typeof AuthenticatedTrialBalanceRoute
   '/_authenticated/voucher-settings': typeof AuthenticatedVoucherSettingsRoute
   '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
+  '/_authenticated/web-listings': typeof AuthenticatedWebListingsRoute
   '/_authenticated/web-requests': typeof AuthenticatedWebRequestsRoute
   '/_authenticated/website': typeof AuthenticatedWebsiteRoute
   '/_authenticated/wht-form41': typeof AuthenticatedWhtForm41Route
@@ -1316,6 +1326,7 @@ export interface FileRouteTypes {
     | '/trial-balance'
     | '/voucher-settings'
     | '/vouchers'
+    | '/web-listings'
     | '/web-requests'
     | '/website'
     | '/wht-form41'
@@ -1443,6 +1454,7 @@ export interface FileRouteTypes {
     | '/trial-balance'
     | '/voucher-settings'
     | '/vouchers'
+    | '/web-listings'
     | '/web-requests'
     | '/website'
     | '/wht-form41'
@@ -1572,6 +1584,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trial-balance'
     | '/_authenticated/voucher-settings'
     | '/_authenticated/vouchers'
+    | '/_authenticated/web-listings'
     | '/_authenticated/web-requests'
     | '/_authenticated/website'
     | '/_authenticated/wht-form41'
@@ -2363,6 +2376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVouchersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/web-listings': {
+      id: '/_authenticated/web-listings'
+      path: '/web-listings'
+      fullPath: '/web-listings'
+      preLoaderRoute: typeof AuthenticatedWebListingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/web-requests': {
       id: '/_authenticated/web-requests'
       path: '/web-requests'
@@ -2590,6 +2610,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTrialBalanceRoute: typeof AuthenticatedTrialBalanceRoute
   AuthenticatedVoucherSettingsRoute: typeof AuthenticatedVoucherSettingsRoute
   AuthenticatedVouchersRoute: typeof AuthenticatedVouchersRoute
+  AuthenticatedWebListingsRoute: typeof AuthenticatedWebListingsRoute
   AuthenticatedWebRequestsRoute: typeof AuthenticatedWebRequestsRoute
   AuthenticatedWebsiteRoute: typeof AuthenticatedWebsiteRoute
   AuthenticatedWhtForm41Route: typeof AuthenticatedWhtForm41Route
@@ -2688,6 +2709,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTrialBalanceRoute: AuthenticatedTrialBalanceRoute,
   AuthenticatedVoucherSettingsRoute: AuthenticatedVoucherSettingsRoute,
   AuthenticatedVouchersRoute: AuthenticatedVouchersRoute,
+  AuthenticatedWebListingsRoute: AuthenticatedWebListingsRoute,
   AuthenticatedWebRequestsRoute: AuthenticatedWebRequestsRoute,
   AuthenticatedWebsiteRoute: AuthenticatedWebsiteRoute,
   AuthenticatedWhtForm41Route: AuthenticatedWhtForm41Route,

@@ -39,6 +39,8 @@ export type Lead = {
   last_outcome: string;
   /** the newest note typed with a call or alone */
   last_note?: string;
+  /** a customer already in the system with this lead's phone (not converted yet) — migration 20261211203235 */
+  customer?: { id: string; code: string; name: string } | null;
   won_at: string | null;
   lost_at: string | null;
   created_at: string;

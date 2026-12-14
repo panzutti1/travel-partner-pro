@@ -17,6 +17,7 @@ import {
   Star,
   TrendingDown,
   TrendingUp,
+  UserRoundCheck,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -525,3 +526,30 @@ export function Pager({
 }
 
 export const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, "")}`;
+
+/** «عميل بالفعل CRP-0065» — the lead's phone is already a customer's in the system (not converted yet). */
+export function ExistingBadge({
+  lead,
+  className,
+}: {
+  lead: Pick<Lead, "customer">;
+  className?: string;
+}) {
+  const { tr } = useCrmText();
+  if (!lead.customer) return null;
+  return (
+    <span
+      title={tr(
+        `نفس الرقم متسجل لعميل: ${lead.customer.name}`,
+        `Same phone as customer ${lead.customer.name}`,
+      )}
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
+        className,
+      )}
+    >
+      <UserRoundCheck className="size-3" aria-hidden />
+      {tr("عميل بالفعل", "Already a customer")} {lead.customer.code}
+    </span>
+  );
+}

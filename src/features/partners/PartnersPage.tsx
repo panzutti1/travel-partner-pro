@@ -9,7 +9,6 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   AlarmClock,
   Banknote,
-  CalendarX,
   Clock,
   Contact,
   Landmark,
@@ -57,7 +56,6 @@ const FILTER_ICON: Record<PartnerFilter, LucideIcon> = {
   custBalance: Wallet,
   ourBalance: ShieldCheck,
   late: Clock,
-  none: CalendarX,
 };
 
 const SIDE: Record<PartnerRow["side"], [string, string]> = {
@@ -276,7 +274,7 @@ export function PartnersPage() {
         <div className="relative lg:w-[48%]">
           <PageHeader
             title="كل العملاء والموردين"
-            description="العملاء والموردين في شيت واحد: حجزوا إيه، عليهم كام، لينا عليهم كام، والصافي. اللي عميل ومورد في نفس الوقت في صف واحد. دوس على أي صف تفتح صفحته."
+            description="العملاء والموردين اللي ليهم أو علينا فلوس أو رصيد أو تأمين (اللي أرقامه صفر مش بيظهر): حجزوا إيه، عليهم كام، لينا عليهم كام، والصافي. اللي عميل ومورد في نفس الوقت في صف واحد. دوس على أي صف تفتح صفحته."
           />
         </div>
       </div>
@@ -343,7 +341,9 @@ export function PartnersPage() {
       ) : loading && !ready ? (
         <Loading label="بنجمع العملاء والموردين" />
       ) : shown.length === 0 ? (
-        <Empty title="مفيش حد بالبحث ده">جرّب كلمة تانية أو اختار «الكل».</Empty>
+        <Empty title="مفيش حد بالبحث ده">
+          مفيش حد بفلوس أو رصيد أو تأمين بالبحث ده. جرّب كلمة تانية أو اختار «الكل».
+        </Empty>
       ) : (
         <PartnerSheet rows={shown} late={lateSup} />
       )}

@@ -82,7 +82,7 @@ describe("«كل العملاء والموردين» (owner 2026-12-02)", () => 
         bought_done: { EGP: 900 },
         ours: { EGP: { balance: 10, insurance: 70 } },
       }),
-      sup({ id: "z", name: "فندق", bookings: 0 }),
+      sup({ id: "z", name: "فندق", bookings: 5, owed: {}, ours: {} }),
     ],
   );
   it("one row for a party that is both, with the net", () => {
@@ -95,7 +95,36 @@ describe("«كل العملاء والموردين» (owner 2026-12-02)", () => 
   it("filters and counts", () => {
     const late = new Set<string>();
     const c = partnerCounts(rows, false, late);
-    expect([c.all, c.customers, c.suppliers, c.both, c.none]).toEqual([3, 2, 2, 1, 1]);
+    expect([c.all, c.customers, c.suppliers, c.both]).toEqual([2, 2, 1, 1]);
+    // «فندق»: past bookings but no money / balance / insurance = hidden; insurance only = shown;
+    // a reader who cannot see the money is never judged on it = shown
+    const more = mergePartners(
+      [],
+      [
+        sup({ id: "z", name: "فندق", bookings: 5, owed: {}, ours: {} }),
+        sup({
+          id: "ins",
+          name: "مورد تأمين",
+          owed: {},
+          ours: { EGP: { balance: 0, insurance: 40 } },
+        }),
+        sup({ id: "blind", name: "مورد مخفي الأرقام", owed: null }),
+      ],
+    );
+    const ids = filterPartners(more, {
+      q: "",
+      filter: "all",
+      sort: "name",
+      demo: false,
+      lateSup: late,
+    }).map((r) => r.id);
+    expect(ids).not.toContain("z");
+    expect(ids.sort()).toEqual(["blind", "ins"]);
+    expect(
+      filterPartners(rows, { q: "", filter: "all", sort: "name", demo: false, lateSup: late })
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(["a", "both"]);
     expect(
       filterPartners(rows, {
         q: "احمد",

@@ -110,8 +110,7 @@ export type PartnerFilter =
   | "weOwe"
   | "custBalance"
   | "ourBalance"
-  | "late"
-  | "none";
+  | "late";
 
 export const PARTNER_FILTERS: [PartnerFilter, string][] = [
   ["all", "الكل"],
@@ -123,7 +122,6 @@ export const PARTNER_FILTERS: [PartnerFilter, string][] = [
   ["custBalance", "ليه رصيد عندنا"],
   ["ourBalance", "رصيدنا عنده / تأمين"],
   ["late", "متأخرات"],
-  ["none", "من غير حجوزات"],
 ];
 
 export type PartnerSort = "recent" | "bookings" | "owesUs" | "weOwe" | "name";
@@ -162,9 +160,27 @@ export function matchesPartner(
       return pools(r).some((p) => Number(p.balance) > 0.005 || Number(p.insurance) > 0.005);
     case "late":
       return (r.cust?.late ?? 0) > 0 || lateSup.has(r.id);
-    case "none":
-      return r.bookings === 0;
   }
+}
+
+/**
+ * Owner 2026-12-14: the sheet lists only partners with a live money position — he owes us, we owe him, he holds a
+ * balance with us, or we hold a balance / insurance with him. All zero = hidden, even with past bookings.
+ * A reader who may not see the money of a side the row has cannot be judged on it, so that row stays (never hide
+ * what we cannot measure).
+ */
+export function hasPosition(r: PartnerRow): boolean {
+  const cust = r.side !== "supplier";
+  const supp = r.side !== "customer";
+  const unknown = (cust && r.owesUs == null) || (supp && (r.weOwe == null || r.sup?.ours == null));
+  if (unknown) return true;
+  return (
+    moneyAny(r.owesUs) ||
+    moneyAny(r.weOwe) ||
+    moneyAny(r.cust?.opening_owes) ||
+    Number(r.cust?.balance ?? 0) > 0.005 ||
+    pools(r).some((p) => Number(p.balance) > 0.005 || Number(p.insurance) > 0.005)
+  );
 }
 
 /** Arabic letters folded so «احمد» finds «أحمد». */
@@ -192,6 +208,7 @@ export function filterPartners(
   const out = rows.filter(
     (r) =>
       (o.demo || !r.is_demo) &&
+      hasPosition(r) &&
       matchesPartner(r, o.filter, o.lateSup) &&
       (!q ||
         fold(`${r.name} ${r.code} ${r.contact ?? ""}`).includes(q) ||
@@ -212,7 +229,7 @@ export function partnerCounts(
   demo: boolean,
   lateSup: ReadonlySet<string>,
 ) {
-  const shown = rows.filter((r) => demo || !r.is_demo);
+  const shown = rows.filter((r) => (demo || !r.is_demo) && hasPosition(r));
   return Object.fromEntries(
     PARTNER_FILTERS.map(([k]) => [k, shown.filter((r) => matchesPartner(r, k, lateSup)).length]),
   ) as Record<PartnerFilter, number>;

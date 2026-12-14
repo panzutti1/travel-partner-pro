@@ -760,6 +760,12 @@ const groups: readonly NavGroup[] = [
         icon: Inbox,
         permissions: ["web_requests.manage"],
       },
+      {
+        to: "/web-listings",
+        label: "طلبات النشر",
+        icon: Inbox,
+        permissions: ["website.manage", "sell_prices.manage"],
+      },
     ],
   },
   {

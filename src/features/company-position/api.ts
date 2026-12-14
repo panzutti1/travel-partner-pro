@@ -27,6 +27,8 @@ export type PositionNow = {
   /** supplier cost of bookings that did not start yet — shown apart, never added */
   future_supplier_cost: number;
   missing_cost_bookings: number;
+  /** what we hold at suppliers, split (from the supplier page's rule) */
+  suppliers_split?: { insurance: number; free: number; advance: number };
 };
 export type PositionPoint = {
   day: string;

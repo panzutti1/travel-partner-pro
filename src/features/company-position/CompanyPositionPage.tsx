@@ -1,19 +1,24 @@
 // «المركز المالي» (owner 2026-12-11): what the company owns (أصول الشركة), what it owes (الخصوم), the difference
-// (الصافي), then the story under them (owner 2026-12-15, `StoryCharts.tsx`): what makes the assets, what makes the
-// liabilities, the bridge from assets to the net, and the three by month.
+// (الصافي), then everything under them (owner 2026-12-15, «Exact UI/UX Redesign», `FinancialStory.tsx`): insight
+// banner, the two doughnuts, the waterfall to the net, the history, the accounts table, the note; every slice / bar /
+// row opens the drill-down drawer (`DrillDrawer.tsx`) with the actual records.
 // General manager only (server + `company_position.view`). Always live: it reads ALL the data (from the first ledger
 // day) and re-reads itself every few seconds — there is no "last N days" to pick. «إزاي اتحسب» sits behind a small (i).
 import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  CalendarDays,
   ChartNoAxesCombined,
+  ChevronLeft,
   Coins,
+  FileBarChart,
   Landmark,
-  ListChecks,
+  LayoutDashboard,
   RefreshCw,
-  Scale,
   Truck,
   Users,
   Wallet,
@@ -26,39 +31,19 @@ import { PALETTE, egp } from "./tokens";
 import type { DetailView, PositionTab } from "./model";
 import { BothTab, CustomersTab, SuppliersTab } from "./PartyTabs";
 import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
+import { monthChange } from "./breakdown";
 import {
-  assetFamilies,
-  bridge,
-  headline,
-  liabilityFamilies,
-  monthChange,
-  monthPoints,
-  type FamilyKey,
-} from "./story";
-import {
-  AssetsChapter,
-  BridgeChapter,
-  LiabilitiesChapter,
-  MonthsChapter,
-  StoryHeadline,
-} from "./StoryCharts";
+  AccountsTable,
+  Doughnuts,
+  FutureCostNote,
+  History,
+  InsightBanner,
+  Waterfall,
+} from "./FinancialStory";
+import { DrillDrawer, type DrillTarget } from "./DrillDrawer";
 
 /** the server clamps this to the first ledger day, so "all the data" = from the start until today */
 const ALL_DATA_DAYS = 366;
-
-const short = (v: number) =>
-  Math.abs(v) >= 1e6
-    ? `${(v / 1e6).toFixed(1)}M`
-    : Math.abs(v) >= 1e3
-      ? `${Math.round(v / 1e3)}K`
-      : String(Math.round(v));
-const dayLabel = (d: string) => d.slice(5).replace("-", "/");
-const axis = { fontSize: 11, fill: PALETTE.muted } as const;
-const grid = "#EEF0F5";
-const tip = (fmt: (v: number) => string) => ({
-  contentStyle: { direction: "rtl" as const, borderRadius: 12, fontSize: 12 },
-  formatter: (v: unknown) => fmt(Number(v)),
-});
 
 function Lines({ rows }: { rows: { label: string; value: number }[] }) {
   return (
@@ -77,40 +62,17 @@ function Lines({ rows }: { rows: { label: string; value: number }[] }) {
   );
 }
 
-function Pill({
-  active,
-  onClick,
-  children,
-}: {
-  active?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
-        active
-          ? "border-blue-600 bg-blue-600 text-white"
-          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-const TAB_DEFS: { id: PositionTab; label: string; icon: typeof Scale }[] = [
-  { id: "overview", label: "المركز المالي", icon: Scale },
-  { id: "details", label: "التفاصيل", icon: ListChecks },
-];
-
-const VIEW_DEFS: { id: DetailView; label: string; icon: typeof Scale }[] = [
-  { id: "customers", label: "العملاء", icon: Users },
-  { id: "suppliers", label: "الموردين", icon: Truck },
-  { id: "both", label: "عملاء وموردين", icon: ArrowLeftRight },
+/** the pills under the title (design): the overview, the parties' views, and links to the cash and report pages */
+type PillDef = { id: string; label: string; icon: typeof Users } & (
+  { tab: PositionTab; view?: DetailView } | { href: "/cash-balances" | "/balance-sheet" }
+);
+const PILLS: PillDef[] = [
+  { id: "overview", label: "نظرة عامة", icon: LayoutDashboard, tab: "overview" },
+  { id: "cash", label: "الخزائن والبنوك", icon: Landmark, href: "/cash-balances" },
+  { id: "customers", label: "العملاء", icon: Users, tab: "details", view: "customers" },
+  { id: "suppliers", label: "الموردين", icon: Truck, tab: "details", view: "suppliers" },
+  { id: "both", label: "العملاء والموردين", icon: ArrowLeftRight, tab: "details", view: "both" },
+  { id: "reports", label: "التقارير", icon: FileBarChart, href: "/balance-sheet" },
 ];
 
 export function CompanyPositionPage({
@@ -138,25 +100,7 @@ export function CompanyPositionPage({
       n: monthChange(d.series, d.today, "net"),
     };
   }, [d]);
-  const story = useMemo(() => {
-    if (!d) return null;
-    const assets = assetFamilies(d.now);
-    const liabilities = liabilityFamilies(d.now);
-    return {
-      assets,
-      liabilities,
-      bridge: bridge(assets, liabilities),
-      months: monthPoints(d.series, d.today),
-      headline: headline(assets, liabilities),
-    };
-  }, [d]);
-  const pick = (k: FamilyKey) =>
-    void nav({
-      to: "/company-position",
-      search: (k === "suppliers"
-        ? { tab: "details", view: "suppliers" }
-        : { tab: "details" }) as never,
-    });
+  const [drill, setDrill] = useState<DrillTarget | null>(null);
 
   const stamp = d
     ? new Date(d.generated_at).toLocaleTimeString("ar-EG", {
@@ -168,6 +112,13 @@ export function CompanyPositionPage({
 
   return (
     <div className="space-y-5" style={{ color: PALETTE.text }}>
+      <nav aria-label="مسار الصفحة" className="flex items-center gap-1 text-xs text-slate-500">
+        <Link to="/" className="hover:text-orange-600">
+          الرئيسية
+        </Link>
+        <ChevronLeft className="size-3.5" />
+        <span className="font-semibold text-slate-700">المركز المالي</span>
+      </nav>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -178,23 +129,52 @@ export function CompanyPositionPage({
           </div>
           <p className="text-xs font-semibold tracking-wide text-slate-400">Financial Center</p>
           <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
-            أصول الشركة وخصومها والصافي — لايف على كل البيانات من أول يوم، وبتتحدث لوحدها.
+            نظرة شاملة على الأصول والخصوم وصافي المركز المالي.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void q.refetch()}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border bg-white px-4 py-2 text-sm font-semibold shadow-sm hover:bg-slate-50"
-          style={{ borderColor: PALETTE.border }}
-        >
-          <RefreshCw className={cn("size-4", q.isFetching && "animate-spin")} />
-          {stamp ? `آخر تحديث ${stamp}` : "تحديث"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {d && (
+            <span
+              className="inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-sm font-semibold shadow-sm"
+              style={{ borderColor: PALETTE.border }}
+              title="الأرقام لايف لحد النهارده — مفيش فلتر تاريخ أو فرع في النظام"
+            >
+              <CalendarDays className="size-4" style={{ color: PALETTE.orange }} />
+              حتى {d.today.split("-").reverse().join("/")}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void q.refetch()}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border bg-white px-4 py-2 text-sm font-semibold shadow-sm hover:bg-slate-50"
+            style={{ borderColor: PALETTE.border }}
+          >
+            <RefreshCw className={cn("size-4", q.isFetching && "animate-spin")} />
+            {stamp ? `آخر تحديث ${stamp}` : "تحديث"}
+          </button>
+        </div>
       </div>
 
       <nav role="tablist" aria-label="أقسام المركز المالي" className="flex flex-wrap gap-2">
-        {TAB_DEFS.map((t) => {
-          const on = tab === t.id;
+        {PILLS.map((t) => {
+          const on =
+            "tab" in t &&
+            (t.tab === "overview"
+              ? tab === "overview"
+              : tab === "details" && detailView === t.view);
+          const cls = cn(
+            "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold shadow-sm transition-colors",
+            on
+              ? "border-orange-500 bg-orange-500 text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-orange-50",
+          );
+          if ("href" in t)
+            return (
+              <Link key={t.id} to={t.href} className={cls}>
+                <t.icon className="size-4" />
+                {t.label}
+              </Link>
+            );
           return (
             <button
               key={t.id}
@@ -204,15 +184,14 @@ export function CompanyPositionPage({
               onClick={() =>
                 void nav({
                   to: "/company-position",
-                  search: (t.id === "overview" ? {} : { tab: t.id }) as never,
+                  search: (t.tab === "overview"
+                    ? {}
+                    : t.view === "customers"
+                      ? { tab: "details" }
+                      : { tab: "details", view: t.view }) as never,
                 })
               }
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold shadow-sm transition-colors",
-                on
-                  ? "border-orange-500 bg-orange-500 text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-orange-50",
-              )}
+              className={cls}
             >
               <t.icon className="size-4" />
               {t.label}
@@ -226,41 +205,10 @@ export function CompanyPositionPage({
           {(q.error as Error).message}
         </p>
       )}
-      {!d || !view || !story ? (
+      {!d || !view ? (
         <p className="text-sm text-muted-foreground">بيتحمل…</p>
       ) : tab === "details" ? (
         <div className="space-y-4">
-          <div
-            role="tablist"
-            aria-label="تفاصيل"
-            className="inline-flex gap-1 rounded-full bg-slate-100 p-1"
-          >
-            {VIEW_DEFS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                role="tab"
-                aria-selected={detailView === v.id}
-                onClick={() =>
-                  void nav({
-                    to: "/company-position",
-                    search: (v.id === "customers"
-                      ? { tab: "details" }
-                      : { tab: "details", view: v.id }) as never,
-                  })
-                }
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition-colors",
-                  detailView === v.id
-                    ? "bg-white text-orange-600 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800",
-                )}
-              >
-                <v.icon className="size-4" />
-                {v.label}
-              </button>
-            ))}
-          </div>
           {detailView === "suppliers" ? (
             <SuppliersTab />
           ) : detailView === "both" ? (
@@ -277,8 +225,6 @@ export function CompanyPositionPage({
               بس.
             </p>
           )}
-
-          <StoryHeadline text={story.headline} />
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <FinancialKpiCard
@@ -378,14 +324,16 @@ export function CompanyPositionPage({
             />
           </div>
 
-          <AssetsChapter families={story.assets} onPick={pick} />
-          <LiabilitiesChapter
-            families={story.liabilities}
-            future={d.now.future_supplier_cost}
-            onPick={pick}
+          <InsightBanner now={d.now} />
+          <Doughnuts now={d.now} onPick={setDrill} />
+          <Waterfall now={d.now} onPick={setDrill} />
+          <History series={d.series} today={d.today} />
+          <AccountsTable now={d.now} onPick={setDrill} />
+          <FutureCostNote
+            amount={d.now.future_supplier_cost}
+            missing={d.now.missing_cost_bookings}
           />
-          <BridgeChapter steps={story.bridge} />
-          <MonthsChapter points={story.months} />
+          <DrillDrawer target={drill} now={d.now} onClose={() => setDrill(null)} />
         </>
       )}
     </div>

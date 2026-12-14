@@ -78,6 +78,11 @@ export type CustomerRow = {
   /** the part of `credit` paid on bookings that did not start yet */
   prepaid: number;
   net: number;
+  /** parts of `debt` (migration 20261214235820): remaining on started bookings / opening balances and additions */
+  bk?: number;
+  opening?: number;
+  /** the free part of `credit` (credit − prepaid) */
+  free?: number;
 };
 export type SupplierRow = {
   id: string;
@@ -86,6 +91,8 @@ export type SupplierRow = {
   held: number;
   insurance: number;
   balance: number;
+  /** the part of `balance` paid on bookings that did not start yet */
+  advance?: number;
   net: number;
 };
 export type PositionParties = { today: string; customers: CustomerRow[]; suppliers: SupplierRow[] };
@@ -108,6 +115,9 @@ export function companyPositionPartiesQuery(enabled: boolean) {
           credit: n(x.credit),
           prepaid: n(x.prepaid),
           net: n(x.net),
+          ...(x.bk == null ? {} : { bk: n(x.bk) }),
+          ...(x.opening == null ? {} : { opening: n(x.opening) }),
+          ...(x.free == null ? {} : { free: n(x.free) }),
         })),
         suppliers: (d.suppliers ?? []).map((x) => ({
           ...x,
@@ -115,6 +125,7 @@ export function companyPositionPartiesQuery(enabled: boolean) {
           held: n(x.held),
           insurance: n(x.insurance),
           balance: n(x.balance),
+          ...(x.advance == null ? {} : { advance: n(x.advance) }),
           net: n(x.net),
         })),
       };

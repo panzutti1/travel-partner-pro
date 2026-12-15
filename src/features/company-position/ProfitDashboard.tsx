@@ -44,7 +44,6 @@ import {
   ChangeBadge,
   ComparisonBars,
   DonutChart,
-  PairBars,
   RankBars,
   RecommendationsPanel,
   SectionCard,
@@ -105,8 +104,8 @@ function books(d: ProfitData | undefined): Books | null {
 
 export function ProfitDashboard({ can }: { can: boolean }) {
   const today = todayCairo();
-  const [quick, setQuick] = useState<QuickRange | null>("month");
-  const [range, setRange] = useState(() => quickRange("month", today));
+  const [quick, setQuick] = useState<QuickRange | null>("year");
+  const [range, setRange] = useState(() => quickRange("year", today));
   const [cur, setCur] = useState<string>(ALL_CUR);
   const [gran, setGran] = useState<Gran>("day");
   const [focus, setFocus] = useState<Category | null>(null);
@@ -672,7 +671,6 @@ function GroupTable({
           <tr className="text-right text-xs text-slate-500">
             <th className="py-2 font-semibold">{first}</th>
             <th className="py-2 font-semibold">الإيرادات</th>
-            <th className="py-2 font-semibold">التكلفة المباشرة</th>
             <th className="py-2 font-semibold">مجمل الربح</th>
             <th className="py-2 font-semibold">الهامش</th>
             <th className="py-2 font-semibold">الحجوزات</th>
@@ -697,9 +695,6 @@ function GroupTable({
                 <td className="max-w-[14rem] truncate py-2 font-semibold">{g.label}</td>
                 <td dir="ltr" className="py-2 text-right tabular-nums">
                   {money(g.revenue)}
-                </td>
-                <td dir="ltr" className="py-2 text-right tabular-nums">
-                  {money(g.cost)}
                 </td>
                 <td
                   dir="ltr"
@@ -740,6 +735,36 @@ function GroupTable({
   );
 }
 
+/** shares of gross profit (profitable groups only — a loss can't be a slice), top 5 + «أخرى» */
+function profitDonut(groups: readonly Group[]) {
+  const live = groups.filter((g) => g.gross > 0.004).sort((a, b) => b.gross - a.gross);
+  const total = live.reduce((a, g) => a + g.gross, 0);
+  const pct = (v: number) => (total ? Math.round((v / total) * 1000) / 10 : 0);
+  const out = live.map((g) => ({ key: g.key, label: g.label, value: g.gross, pct: pct(g.gross) }));
+  if (out.length <= 6) return out;
+  const rest = out.slice(5).reduce((a, x) => a + x.value, 0);
+  return [
+    ...out.slice(0, 5),
+    { key: "other", label: "أخرى", value: Math.round(rest * 100) / 100, pct: pct(rest) },
+  ];
+}
+const lossNote = (groups: readonly Group[]) => {
+  const n = groups.filter((g) => g.gross < -0.004).length;
+  return n ? `${n} بخسارة مش ظاهرين في الرسم الدائري (شوفهم في الترتيب).` : null;
+};
+const marginRows = (groups: readonly Group[]) =>
+  [...groups]
+    .filter((g) => g.margin !== null && g.key !== NONE)
+    .sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0))
+    .slice(0, 10)
+    .map((g) => ({
+      key: g.key,
+      label: g.label,
+      value: g.margin ?? 0,
+      note: `مجمل ربح ${compact(g.gross)}`,
+      color: (g.margin ?? 0) < 0 ? VX.red : VX.blue,
+    }));
+
 const rankNote = (g: Group) => `هامش ${pctTxt(g.margin)} · ${g.bookings} حجز`;
 
 // ------------------------------------------------------------------ services
@@ -758,16 +783,7 @@ function ServicesSection({
   onOpen: (t: Target) => void;
 }) {
   const s = story.services;
-  const total = s.reduce((a, g) => a + Math.max(g.revenue, 0), 0);
-  const donut = s
-    .filter((g) => g.revenue > 0.004)
-    .sort((a, b) => b.revenue - a.revenue)
-    .map((g) => ({
-      key: g.key,
-      label: g.label,
-      value: g.revenue,
-      pct: total ? Math.round((g.revenue / total) * 1000) / 10 : 0,
-    }));
+  const donut = profitDonut(s);
   const avg = bookingMargin(s);
   return (
     <SectionCard
@@ -781,27 +797,25 @@ function ServicesSection({
         <>
           <div className="grid gap-5 xl:grid-cols-3">
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">توزيع الإيرادات حسب الخدمة</p>
+              <p className="mb-2 text-sm font-bold text-slate-600">توزيع مجمل الربح حسب الخدمة</p>
               <DonutChart
                 data={donut}
-                centerLabel="الإيرادات"
+                centerLabel="مجمل الربح"
                 unit={money(0).split(" ")[0] ?? ""}
                 money={money}
                 onPick={(x) => onFocus(x.key as Category)}
               />
+              {lossNote(s) && <p className="mt-1 text-[11px] text-rose-600">{lossNote(s)}</p>}
               {focus && (
                 <p className="mt-1 text-[11px] text-blue-600">مفلتر: {CATEGORY_LABEL[focus]}</p>
               )}
             </div>
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">الإيرادات مقابل التكلفة</p>
-              <PairBars
-                rows={[...s]
-                  .sort((a, b) => b.revenue - a.revenue)
-                  .map((g) => ({ key: g.key, label: g.label, a: g.revenue, b: g.cost }))}
-                aLabel="الإيرادات"
-                bLabel="التكلفة المباشرة"
-                money={money}
+              <p className="mb-2 text-sm font-bold text-slate-600">هامش الربح لكل خدمة</p>
+              <RankBars
+                rows={marginRows(s)}
+                money={(v) => `${v}%`}
+                format={(v) => `${v}%`}
                 onPick={(r) => onOpen({ type: "service", key: r.key })}
               />
             </div>
@@ -889,11 +903,7 @@ function CustomersSection({
     .sort((a, b) => a.gross - b.gross)
     .slice(0, 5);
   const loss = real.filter((g) => g.gross < -0.004);
-  const byRev = [...real].sort((a, b) => b.revenue - a.revenue).slice(0, 8);
-  const byMargin = [...real]
-    .filter((g) => g.margin !== null)
-    .sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0))
-    .slice(0, 10);
+  const donut = profitDonut(real);
   const pick = (k: string) => onOpen({ type: "customer", key: k });
   return (
     <SectionCard
@@ -922,25 +932,20 @@ function CustomersSection({
               />
             </div>
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">الإيرادات مقابل التكلفة</p>
-              <PairBars
-                rows={byRev.map((g) => ({ key: g.key, label: g.label, a: g.revenue, b: g.cost }))}
-                aLabel="الإيرادات"
-                bLabel="التكلفة المباشرة"
+              <p className="mb-2 text-sm font-bold text-slate-600">نصيب العملاء من مجمل الربح</p>
+              <DonutChart
+                data={donut}
+                centerLabel="مجمل الربح"
+                unit={money(0).split(" ")[0] ?? ""}
                 money={money}
-                onPick={(r) => pick(r.key)}
+                onPick={(x) => x.key !== "other" && pick(x.key)}
               />
+              {lossNote(real) && <p className="mt-1 text-[11px] text-rose-600">{lossNote(real)}</p>}
             </div>
             <div>
               <p className="mb-2 text-sm font-bold text-slate-600">مقارنة هامش الربح</p>
               <RankBars
-                rows={byMargin.map((g) => ({
-                  key: g.key,
-                  label: g.label,
-                  value: g.margin ?? 0,
-                  note: `مجمل ربح ${compact(g.gross)}`,
-                  color: (g.margin ?? 0) < 0 ? VX.red : VX.blue,
-                }))}
+                rows={marginRows(real)}
                 money={(v) => `${v}%`}
                 format={(v) => `${v}%`}
                 onPick={(r) => pick(r.key)}
@@ -1051,30 +1056,10 @@ function SuppliersSection({
   money: (v: number) => string;
   onOpen: (t: Target) => void;
 }) {
-  const byCost = [...groups].sort((a, b) => b.cost - a.cost);
-  const totalCost = byCost.reduce((a, g) => a + Math.max(g.cost, 0), 0);
-  const donut = byCost
-    .filter((g) => g.cost > 0.004)
-    .map((g) => ({
-      key: g.key,
-      label: g.label,
-      value: g.cost,
-      pct: totalCost ? Math.round((g.cost / totalCost) * 1000) / 10 : 0,
-    }));
-  const donutTop =
-    donut.length > 6
-      ? [
-          ...donut.slice(0, 5),
-          {
-            key: "other",
-            label: "أخرى",
-            value: Math.round(donut.slice(5).reduce((a, x) => a + x.value, 0) * 100) / 100,
-            pct: Math.round(donut.slice(5).reduce((a, x) => a + x.pct, 0) * 10) / 10,
-          },
-        ]
-      : donut;
+  const real = groups.filter((g) => g.key !== NONE);
+  const donut = profitDonut(groups);
   const trend = useMemo(() => {
-    const top = byCost.filter((g) => g.key !== NONE).slice(0, 3);
+    const top = real.filter((g) => g.gross > 0).slice(0, 3);
     const total = timeline(lines, from, to, gran, new Set(facts.map((f) => f.line_id)));
     const per = top.map((g) =>
       timeline(
@@ -1088,8 +1073,8 @@ function SuppliersSection({
     return {
       top,
       pts: total.map((p, i) => {
-        const row: Record<string, string | number> = { label: p.label, total: p.cost };
-        per.forEach((s, j) => (row[`s${j}`] = s[i]?.cost ?? 0));
+        const row: Record<string, string | number> = { label: p.label, total: p.gross };
+        per.forEach((s, j) => (row[`s${j}`] = s[i]?.gross ?? 0));
         return row;
       }),
     };
@@ -1101,31 +1086,15 @@ function SuppliersSection({
     <SectionCard
       title="تحليل الربح حسب الموردين"
       icon={<Truck className="size-6" style={{ color: VX.amber }} />}
-      hint="التكلفة هنا = تكلفة الخدمات المعترف بها في الدفاتر عند بدء الخدمة، مش المدفوع للمورد ولا رصيده. اضغط على مورد لعرض حجوزاته وصفحته."
+      hint="مجمل الربح اللي جه من خدمات كل مورد = إيرادها − تكلفتها المعترف بها في الدفاتر. اضغط على مورد لعرض حجوزاته وصفحته."
     >
       {groups.length === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-400">
-          لا توجد تكاليف خدمات في الفترة دي.
-        </p>
+        <p className="py-10 text-center text-sm text-slate-400">لا توجد خدمات بدأت في الفترة دي.</p>
       ) : (
         <>
           <div className="grid gap-5 xl:grid-cols-3">
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">أعلى الموردين تكلفة</p>
-              <RankBars
-                rows={byCost.slice(0, 10).map((g) => ({
-                  key: g.key,
-                  label: g.label,
-                  value: g.cost,
-                  note: `${pctTxt(g.costShare)} من التكلفة · ${g.bookings} حجز`,
-                  color: VX.amber,
-                }))}
-                money={money}
-                onPick={(r) => pick(r.key)}
-              />
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">ترتيب الموردين حسب الربحية</p>
+              <p className="mb-2 text-sm font-bold text-slate-600">ترتيب الموردين حسب مجمل الربح</p>
               <RankBars
                 rows={groups
                   .slice(0, 10)
@@ -1135,57 +1104,55 @@ function SuppliersSection({
               />
             </div>
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">توزيع تكلفة الموردين</p>
+              <p className="mb-2 text-sm font-bold text-slate-600">نصيب الموردين من مجمل الربح</p>
               <DonutChart
-                data={donutTop}
-                centerLabel="التكلفة"
+                data={donut}
+                centerLabel="مجمل الربح"
                 unit={money(0).split(" ")[0] ?? ""}
                 money={money}
                 onPick={(x) => pick(x.key)}
               />
+              {lossNote(groups) && (
+                <p className="mt-1 text-[11px] text-rose-600">{lossNote(groups)}</p>
+              )}
             </div>
-          </div>
-          <div className="mt-4 grid gap-5 xl:grid-cols-2">
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">الإيرادات مقابل تكلفة المورد</p>
-              <PairBars
-                rows={byCost
-                  .slice(0, 8)
-                  .map((g) => ({ key: g.key, label: g.label, a: g.revenue, b: g.cost }))}
-                aLabel="إيراد خدماته"
-                bLabel="تكلفته"
-                money={money}
+              <p className="mb-2 text-sm font-bold text-slate-600">هامش الربح على خدمات كل مورد</p>
+              <RankBars
+                rows={marginRows(groups)}
+                money={(v) => `${v}%`}
+                format={(v) => `${v}%`}
                 onPick={(r) => pick(r.key)}
               />
             </div>
-            <div>
-              <p className="mb-2 text-sm font-bold text-slate-600">اتجاه تكلفة الموردين</p>
-              {trend.pts.some((p) => Number(p["total"])) ? (
-                <TrendChart
-                  data={trend.pts}
-                  xKey="label"
-                  money={money}
-                  series={[
-                    { key: "total", label: "إجمالي التكلفة", color: VX.red, area: true },
-                    ...trend.top.map((g, j) => ({
-                      key: `s${j}`,
-                      label: g.label,
-                      color: colors[j] ?? VX.grey,
-                    })),
-                  ]}
-                />
-              ) : (
-                <p className="py-10 text-center text-sm text-slate-400">لا توجد تكلفة للرسم.</p>
-              )}
-            </div>
+          </div>
+          <div className="mt-4">
+            <p className="mb-2 text-sm font-bold text-slate-600">اتجاه مجمل الربح من الموردين</p>
+            {trend.pts.some((p) => Number(p["total"])) ? (
+              <TrendChart
+                data={trend.pts}
+                xKey="label"
+                money={money}
+                series={[
+                  { key: "total", label: "إجمالي مجمل الربح", color: VX.green, area: true },
+                  ...trend.top.map((g, j) => ({
+                    key: `s${j}`,
+                    label: g.label,
+                    color: colors[j] ?? VX.grey,
+                  })),
+                ]}
+              />
+            ) : (
+              <p className="py-10 text-center text-sm text-slate-400">لا توجد أرباح للرسم.</p>
+            )}
           </div>
           <div className="mt-4">
             <GroupTable
-              rows={byCost}
+              rows={groups}
               money={money}
               first="المورد"
               onPick={(g) => pick(g.key)}
-              extra={[{ head: "من إجمالي التكلفة", cell: (g) => pctTxt(g.costShare) }]}
+              extra={[{ head: "المساهمة في مجمل الربح", cell: (g) => pctTxt(g.share) }]}
             />
           </div>
         </>
@@ -1250,7 +1217,7 @@ function TimeSection({
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div>
             <p className="mb-2 text-sm font-bold text-slate-600">
-              الإيرادات والتكلفة المباشرة ومجمل وصافي الربح
+              {filtered ? "مجمل الربح" : "مجمل الربح وصافي الربح"}
             </p>
             <TrendChart
               data={pts}
@@ -1258,9 +1225,7 @@ function TimeSection({
               money={money}
               height={260}
               series={[
-                { key: "revenue", label: "الإيرادات", color: VX.purple, area: true },
-                { key: "cost", label: "التكلفة المباشرة", color: VX.amber },
-                { key: "gross", label: "مجمل الربح", color: VX.blue },
+                { key: "gross", label: "مجمل الربح", color: VX.blue, area: true },
                 ...(filtered ? [] : [{ key: "net", label: "صافي الربح", color: "#22C55E" }]),
               ]}
             />
@@ -1299,14 +1264,6 @@ function TimeSection({
             <ComparisonBars
               money={money}
               groups={[
-                {
-                  label: "الإيرادات",
-                  prev: prev.revenue,
-                  now: now.revenue,
-                  pct: change(prev.revenue, now.revenue),
-                  good: null,
-                  color: VX.purple,
-                },
                 {
                   label: "مجمل الربح",
                   prev: prev.gross,

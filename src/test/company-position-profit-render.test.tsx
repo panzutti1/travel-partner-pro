@@ -47,7 +47,7 @@ vi.mock("@/features/ledger/api", () => ({
     queryOptions({
       queryKey: ["m", from],
       queryFn: async () =>
-        from.startsWith("2026-12")
+        from >= "2026"
           ? [
               { account_id: "rev", month: "2026-12-01", amount: -1500 },
               { account_id: "oth", month: "2026-12-01", amount: -50 },
@@ -73,7 +73,7 @@ vi.mock("@/features/company-position/profit-api", () => ({
           line_id: line,
           amount,
         });
-        const now = from.startsWith("2026-12");
+        const now = from >= "2026";
         return {
           lines: now
             ? [

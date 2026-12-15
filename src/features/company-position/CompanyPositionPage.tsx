@@ -41,6 +41,7 @@ import {
   Waterfall,
 } from "./FinancialStory";
 import { DrillDrawer, type DrillTarget } from "./DrillDrawer";
+import { CashBoard } from "@/features/cash-balances/CashBoard";
 
 /** the server clamps this to the first ledger day, so "all the data" = from the start until today */
 const ALL_DATA_DAYS = 366;
@@ -64,11 +65,11 @@ function Lines({ rows }: { rows: { label: string; value: number }[] }) {
 
 /** the pills under the title (design): the overview, the parties' views, and links to the cash and report pages */
 type PillDef = { id: string; label: string; icon: typeof Users } & (
-  { tab: PositionTab; view?: DetailView } | { href: "/cash-balances" | "/balance-sheet" }
+  { tab: PositionTab; view?: DetailView } | { href: "/balance-sheet" }
 );
 const PILLS: PillDef[] = [
   { id: "overview", label: "نظرة عامة", icon: LayoutDashboard, tab: "overview" },
-  { id: "cash", label: "الخزائن والبنوك", icon: Landmark, href: "/cash-balances" },
+  { id: "cash", label: "الخزائن والبنوك", icon: Landmark, tab: "cash" },
   { id: "customers", label: "العملاء", icon: Users, tab: "details", view: "customers" },
   { id: "suppliers", label: "الموردين", icon: Truck, tab: "details", view: "suppliers" },
   { id: "both", label: "العملاء والموردين", icon: ArrowLeftRight, tab: "details", view: "both" },
@@ -78,9 +79,14 @@ const PILLS: PillDef[] = [
 export function CompanyPositionPage({
   tab = "overview",
   view: detailView = "customers",
+  account,
+  onAccount,
 }: {
   tab?: PositionTab;
   view?: DetailView;
+  /** the account picked on the treasuries tab */
+  account?: string | undefined;
+  onAccount?: (id: string) => void;
 }) {
   const nav = useNavigate();
   const q = useQuery(companyPositionQuery(ALL_DATA_DAYS));
@@ -186,9 +192,11 @@ export function CompanyPositionPage({
                   to: "/company-position",
                   search: (t.tab === "overview"
                     ? {}
-                    : t.view === "customers"
-                      ? { tab: "details" }
-                      : { tab: "details", view: t.view }) as never,
+                    : t.tab === "cash"
+                      ? { tab: "cash" }
+                      : t.view === "customers"
+                        ? { tab: "details" }
+                        : { tab: "details", view: t.view }) as never,
                 })
               }
               className={cls}
@@ -205,7 +213,9 @@ export function CompanyPositionPage({
           {(q.error as Error).message}
         </p>
       )}
-      {!d || !view ? (
+      {tab === "cash" ? (
+        <CashBoard selectedId={account} onSelect={onAccount ?? (() => undefined)} />
+      ) : !d || !view ? (
         <p className="text-sm text-muted-foreground">بيتحمل…</p>
       ) : tab === "details" ? (
         <div className="space-y-4">
@@ -333,7 +343,14 @@ export function CompanyPositionPage({
             amount={d.now.future_supplier_cost}
             missing={d.now.missing_cost_bookings}
           />
-          <DrillDrawer target={drill} now={d.now} onClose={() => setDrill(null)} />
+          <DrillDrawer
+            target={drill}
+            now={d.now}
+            onClose={() => setDrill(null)}
+            onOpenCash={() =>
+              void nav({ to: "/company-position", search: { tab: "cash" } as never })
+            }
+          />
         </>
       )}
     </div>

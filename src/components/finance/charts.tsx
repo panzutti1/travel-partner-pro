@@ -18,6 +18,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { cn } from "@/lib/utils";
 import { SERIES, VX, compact } from "./palette";
 
 const tip = {
@@ -404,6 +405,185 @@ export function ComparisonBars({
         items={[
           { label: nowLabel, color: VX.green },
           { label: prevLabel, color: "#9CA3AF" },
+        ]}
+      />
+    </div>
+  );
+}
+
+export type RankRow = {
+  key: string;
+  label: string;
+  value: number;
+  /** small second line (e.g. «هامش 12% · 3 حجوزات») */
+  note?: string;
+  /** overrides the bar colour (default: green when ≥ 0, red when < 0) */
+  color?: string;
+};
+
+/** horizontal ranking bars (biggest first, as given), a loss in red growing the other way from the same axis;
+ *  each row is a button when `onPick` is given (first used by «تحليل الربح», 2026-12-15) */
+export function RankBars({
+  rows,
+  money,
+  onPick,
+  format = compact,
+  empty = "مفيش بيانات في الفترة دي.",
+}: {
+  rows: RankRow[];
+  money: (v: number) => string;
+  onPick?: (r: RankRow) => void;
+  /** the short value at the end of the bar (default «12.5K») */
+  format?: (v: number) => string;
+  empty?: string;
+}) {
+  if (!rows.length) return <p className="py-10 text-center text-sm text-slate-400">{empty}</p>;
+  const max = Math.max(...rows.map((r) => Math.abs(r.value)), 0.01);
+  const hasNeg = rows.some((r) => r.value < 0);
+  return (
+    <ul className="space-y-1.5">
+      {rows.map((r, i) => {
+        const w = `${Math.max((Math.abs(r.value) / max) * 100, 1.5)}%`;
+        const color = r.color ?? (r.value < 0 ? VX.red : i === 0 ? VX.purple : VX.green);
+        return (
+          <li key={r.key}>
+            <button
+              type="button"
+              onClick={() => onPick?.(r)}
+              disabled={!onPick}
+              className="grid w-full grid-cols-[1.5rem_minmax(0,9.5rem)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-1 py-1 text-right enabled:cursor-pointer enabled:hover:bg-slate-50"
+            >
+              <span className="text-xs font-bold tabular-nums text-slate-400">{i + 1}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-semibold text-slate-800">
+                  {r.label}
+                </span>
+                {r.note && (
+                  <span className="block truncate text-[11px] text-slate-400">{r.note}</span>
+                )}
+              </span>
+              <span className={cn("flex h-3.5", hasNeg && "grid grid-cols-2")}>
+                {hasNeg ? (
+                  <>
+                    <span className="flex justify-end">
+                      {r.value < 0 && (
+                        <span
+                          className="h-full rounded-s-full"
+                          style={{ width: w, background: color }}
+                        />
+                      )}
+                    </span>
+                    <span className="flex border-s" style={{ borderColor: VX.prev }}>
+                      {r.value >= 0 && (
+                        <span
+                          className="h-full rounded-e-full"
+                          style={{ width: w, background: color }}
+                        />
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <span className="h-full rounded-full" style={{ width: w, background: color }} />
+                )}
+              </span>
+              <b
+                dir="ltr"
+                className="text-[13px] tabular-nums"
+                style={{ color: r.value < 0 ? VX.red : VX.ink }}
+                title={money(r.value)}
+              >
+                {format(r.value)}
+              </b>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export type PairRow = { key: string; label: string; a: number; b: number };
+
+/** two bars per item (e.g. revenue vs cost), values in the tooltip; a click on an item calls `onPick` */
+export function PairBars({
+  rows,
+  money,
+  aLabel,
+  bLabel,
+  aColor = VX.purple,
+  bColor = VX.amber,
+  onPick,
+  height = 240,
+  empty = "مفيش بيانات في الفترة دي.",
+}: {
+  rows: PairRow[];
+  money: (v: number) => string;
+  aLabel: string;
+  bLabel: string;
+  aColor?: string;
+  bColor?: string;
+  onPick?: (r: PairRow) => void;
+  height?: number;
+  empty?: string;
+}) {
+  if (!rows.length) return <p className="py-10 text-center text-sm text-slate-400">{empty}</p>;
+  const pick = (d: unknown) => {
+    const k = (d as { payload?: { key?: string } } | undefined)?.payload?.key;
+    const r = rows.find((x) => x.key === k);
+    if (r) onPick?.(r);
+  };
+  return (
+    <div>
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} margin={{ top: 8, right: 4, left: 4, bottom: 0 }} barGap={3}>
+            <CartesianGrid vertical={false} stroke={VX.line} />
+            <XAxis
+              dataKey="label"
+              interval={0}
+              tick={{ fontSize: 11, fill: "#374151" }}
+              tickFormatter={(v: string) => (v.length > 12 ? `${v.slice(0, 11)}…` : v)}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              orientation="left"
+              tickFormatter={(v: number) => compact(v)}
+              tick={{ fontSize: 11, fill: "#374151" }}
+              axisLine={false}
+              tickLine={false}
+              width={44}
+            />
+            <Tooltip
+              contentStyle={tip}
+              cursor={{ fill: "#F8FAFC" }}
+              formatter={(v: unknown, n: unknown) => [money(Number(v)), String(n)]}
+            />
+            <Bar
+              dataKey="a"
+              name={aLabel}
+              fill={aColor}
+              radius={[6, 6, 0, 0]}
+              isAnimationActive={false}
+              onClick={pick}
+              className={onPick ? "cursor-pointer" : ""}
+            />
+            <Bar
+              dataKey="b"
+              name={bLabel}
+              fill={bColor}
+              radius={[6, 6, 0, 0]}
+              isAnimationActive={false}
+              onClick={pick}
+              className={onPick ? "cursor-pointer" : ""}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <Legend
+        items={[
+          { label: aLabel, color: aColor },
+          { label: bLabel, color: bColor },
         ]}
       />
     </div>

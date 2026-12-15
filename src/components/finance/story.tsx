@@ -38,7 +38,7 @@ export function IndicatorList({ rows }: { rows: IndicatorRow[] }) {
 
 export type AlertItem = {
   key: string;
-  level: "critical" | "warning" | "info";
+  level: "critical" | "warning" | "info" | "positive";
   title: string;
   text: string;
   onClick?: () => void;
@@ -47,13 +47,22 @@ const LEVEL: Record<AlertItem["level"], { bg: string; icon: ReactNode; tag: stri
   critical: { bg: VX.red, icon: <ArrowUp className="size-4" strokeWidth={3} />, tag: "حرج" },
   warning: { bg: VX.amber, icon: <span className="text-sm font-black">!</span>, tag: "تحذير" },
   info: { bg: VX.blue, icon: <Info className="size-4" strokeWidth={3} />, tag: "معلومة" },
+  positive: { bg: VX.green, icon: <Check className="size-4" strokeWidth={3} />, tag: "إيجابي" },
 };
 
 /** «تنبيهات مهمة»: pink card, round coloured icon per item */
-export function AlertList({ items, empty }: { items: AlertItem[]; empty: string }) {
+export function AlertList({
+  items,
+  empty,
+  title = "تنبيهات مهمة",
+}: {
+  items: AlertItem[];
+  empty: string;
+  title?: string;
+}) {
   return (
     <SectionCard
-      title="تنبيهات مهمة"
+      title={title}
       tone="red"
       icon={<AlertTriangle className="size-6 fill-red-500 text-white" />}
     >
@@ -140,14 +149,16 @@ export function RecommendationsPanel({
   items,
   note,
   empty,
+  title = "توصيات مقترحة",
 }: {
   items: string[];
   note: string;
   empty: string;
+  title?: string;
 }) {
   return (
     <SectionCard
-      title="توصيات مقترحة"
+      title={title}
       tone="green"
       icon={<Lightbulb className="size-6" />}
       className="relative overflow-hidden"

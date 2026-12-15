@@ -6,13 +6,13 @@ import { CompanyPositionPage } from "@/features/company-position/CompanyPosition
 import type { DetailView, PositionTab } from "@/features/company-position/model";
 
 // ?tab=details opens «التفاصيل» (customers by default, &view=suppliers for the suppliers); ?tab=cash opens the treasuries
-// board in this page (&account=<id> = the picked account); ?tab=income = «قائمة الدخل»; no tab = the overview
+// board in this page (&account=<id> = the picked account); ?tab=income = «قائمة الدخل»; ?tab=profit = «تحليل الربح»; no tab = the overview
 type Search = { tab?: PositionTab; view?: DetailView; account?: string };
 
 export const Route = createFileRoute("/_authenticated/company-position")({
   validateSearch: (s: Record<string, unknown>): Search =>
-    s["tab"] === "income"
-      ? { tab: "income" }
+    s["tab"] === "income" || s["tab"] === "profit"
+      ? { tab: s["tab"] as PositionTab }
       : s["tab"] === "cash"
         ? { tab: "cash", ...(typeof s["account"] === "string" ? { account: s["account"] } : {}) }
         : s["tab"] === "details"

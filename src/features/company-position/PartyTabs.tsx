@@ -12,7 +12,11 @@ import { Coins, Landmark, Search, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { companyPositionPartiesQuery } from "./api";
 import { FinancialKpiCard } from "./components";
-import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
+import {
+  BankIllustration,
+  CoinStacksIllustration,
+  WalletIllustration,
+} from "@/components/finance/illustrations";
 import {
   filterParties,
   netBoth,

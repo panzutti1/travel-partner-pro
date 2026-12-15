@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { WaveDecoration } from "./illustrations";
+import { WaveDecoration } from "@/components/finance/illustrations";
 import { PALETTE, egp } from "./tokens";
 
 const TONES = {

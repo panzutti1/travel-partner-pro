@@ -32,7 +32,11 @@ import { FinancialKpiCard, InfoHint } from "./components";
 import { PALETTE, egp } from "./tokens";
 import type { DetailView, PositionTab } from "./model";
 import { BothTab, CustomersTab, SuppliersTab } from "./PartyTabs";
-import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
+import {
+  BankIllustration,
+  CoinStacksIllustration,
+  WalletIllustration,
+} from "@/components/finance/illustrations";
 import { monthChange } from "./breakdown";
 import {
   AccountsTable,

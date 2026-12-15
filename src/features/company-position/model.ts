@@ -179,3 +179,31 @@ export function splitParties(customers: readonly CustomerRow[], suppliers: reado
     both,
   };
 }
+
+// ------------------------------------------------------------------ «التفاصيل» after netting (owner 2026-12-15)
+// «عليه وليه عندنا؟ بنشيل ليه عندنا وعليه ويتخصم … الصفر ما يظهرش»: each party shows ONE amount after netting its two
+// sides, and parties whose net is zero are not listed. Display only — the accounts and the cards are not touched.
+const pos = (v: number) => r2(Math.max(v, 0));
+const nonZero = <T extends { net: number }>(rows: readonly T[]) =>
+  rows.filter((r) => partyStatus(r.net) !== "zero");
+
+/** customers: debt − credit = one amount, debit (عليه) or credit (له عندنا) */
+export type NetCustomerRow = CustomerRow & { owes: number; holds: number };
+export function netCustomers(rows: readonly CustomerRow[]): NetCustomerRow[] {
+  return nonZero(rows).map((r) => ({ ...r, owes: pos(r.net), holds: pos(-r.net) }));
+}
+
+/** suppliers: balance + advance we hold − what we owe = one amount; insurance stays apart and only joins the net */
+export type NetSupplierRow = SupplierRow & { owe: number; left: number };
+export function netSuppliers(rows: readonly SupplierRow[]): NetSupplierRow[] {
+  return nonZero(rows).map((r) => {
+    const rest = r2(r.balance - r.owed);
+    return { ...r, owe: pos(-rest), left: pos(rest) };
+  });
+}
+
+/** customer-suppliers: everything both ways = one amount (insurance not netted, like the «الكل» page) */
+export type NetBothRow = BothRow & { ours: number; theirs: number };
+export function netBoth(rows: readonly BothRow[]): NetBothRow[] {
+  return nonZero(rows).map((r) => ({ ...r, ours: pos(r.net), theirs: pos(-r.net) }));
+}

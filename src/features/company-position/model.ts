@@ -207,3 +207,14 @@ export type NetBothRow = BothRow & { ours: number; theirs: number };
 export function netBoth(rows: readonly BothRow[]): NetBothRow[] {
   return nonZero(rows).map((r) => ({ ...r, ours: pos(r.net), theirs: pos(-r.net) }));
 }
+
+/** a party whose every figure is under 1 EGP (a rounding residue, e.g. MOHAMMAD YASIN: paid 40,000 on a
+ *  39,999.99 booking → 0.01 credit) counts as zero IN THIS REPORT only (owner 2026-12-15) — the books keep it */
+export const RESIDUE = 1;
+export function dropResidue<T extends Record<string, unknown>>(row: T): T {
+  const nums = Object.entries(row).filter(([, v]) => typeof v === "number") as [string, number][];
+  if (!nums.length || nums.some(([, v]) => Math.abs(v) >= RESIDUE)) return row;
+  const out: Record<string, unknown> = { ...row };
+  for (const [k] of nums) out[k] = 0;
+  return out as T;
+}

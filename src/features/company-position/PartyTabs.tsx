@@ -2,20 +2,28 @@
 // عملاء وموردين (parties that are both). Each has total boxes on top (a click FILTERS the table below in the same page,
 // click again to clear) and a small table (search + status filter; a click on a row opens that party's account). The
 // boxes are the TOTALS of the section — they never follow the search / filter of the table.
+// Since 2026-12-15 (owner: «عليه وليه عندنا … يتخصم … الصفر ما يظهرش») each party is ONE amount after netting its two
+// sides (`netCustomers` / `netSuppliers` / `netBoth` in model.ts) and zero parties are not listed; the boxes add up the
+// netted rows, so their net is unchanged. Display only.
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Coins, Landmark, Search, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { companyPositionPartiesQuery, type CustomerRow, type SupplierRow } from "./api";
+import { companyPositionPartiesQuery } from "./api";
 import { FinancialKpiCard } from "./components";
 import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
 import {
   filterParties,
+  netBoth,
+  netCustomers,
+  netSuppliers,
   partyStatus,
   r2,
   splitParties,
-  type BothRow,
+  type NetBothRow,
+  type NetCustomerRow,
+  type NetSupplierRow,
   type PartyStatus,
 } from "./model";
 import { PALETTE, egp } from "./tokens";
@@ -67,6 +75,20 @@ function Money({ v, strong }: { v: number; strong?: boolean }) {
       )}
     >
       {v === 0 ? "—" : egp(v)}
+    </span>
+  );
+}
+
+/** the total of a one-amount column: the debit side and the credit side apart (adding them up would mean nothing) */
+function Split({ pos, neg, words }: { pos: number; neg: number; words: [string, string] }) {
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5 text-xs">
+      <span className="text-emerald-700">
+        {words[0]} <Money v={pos} strong />
+      </span>
+      <span className="text-red-700">
+        {words[1]} <Money v={neg} strong />
+      </span>
     </span>
   );
 }
@@ -128,7 +150,7 @@ function PartyTable<T extends { id: string; name: string; net: number }>({
               style={{ borderColor: PALETTE.border }}
             />
           </label>
-          {(["all", "pos", "neg", "zero"] as const).map((s) => (
+          {(["all", "pos", "neg"] as const).map((s) => (
             <button
               key={s}
               type="button"
@@ -268,9 +290,9 @@ export function CustomersTab() {
   const nav = useNavigate();
   const { q, split } = usePartySplit();
   const [sel, setSel] = useState<"debt" | "credit" | null>(null);
-  const rows = split?.customersOnly ?? [];
-  const debt = sumBy(rows, (r) => r.debt);
-  const credit = sumBy(rows, (r) => r.credit);
+  const rows = useMemo(() => netCustomers(split?.customersOnly ?? []), [split]);
+  const debt = sumBy(rows, (r) => r.owes);
+  const credit = sumBy(rows, (r) => r.holds);
   const net = r2(debt - credit);
   const toggle = (k: "debt" | "credit") => setSel((c) => (c === k ? null : k));
   return (
@@ -288,7 +310,7 @@ export function CustomersTab() {
             icon={<Landmark className="size-5" />}
             illustration={<BankIllustration className="w-full" />}
             pct={null}
-            subtitle="اللي العملاء عليهم لينا على حجوزات بدأت + رصيد افتتاحي — دوس عشان تفلتر"
+            subtitle="العملاء المدينين بس، بعد ما اتخصم من كل واحد رصيده عندنا — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox
@@ -303,7 +325,7 @@ export function CustomersTab() {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle="رصيدهم الحر + اللي دفعوه على حجوزات لسه ما بدأتش (علينا ليهم لحد ما التنفيذ يبدأ) — دوس عشان تفلتر"
+            subtitle="العملاء الدائنين بس (رصيدهم أكبر من اللي عليهم)، بعد المقاصة — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox on={false} label="الصافي — إظهار كل العملاء" onClick={() => setSel(null)}>
@@ -321,35 +343,26 @@ export function CustomersTab() {
       </div>
       {q.isError && <Err e={q.error} />}
       {split ? (
-        <PartyTable<CustomerRow>
+        <PartyTable<NetCustomerRow>
           title="العملاء"
           rows={rows}
           statusLabels={{ pos: "مدين", neg: "دائن", zero: "صفر" }}
           empty="مفيش عملاء عليهم أو لهم أرصدة."
           open={(r) => void nav({ to: "/customer", search: { id: r.id } as never })}
-          extra={sel === "debt" ? (r) => r.debt > 0 : sel === "credit" ? (r) => r.credit > 0 : null}
-          extraLabel={sel === "debt" ? "عليهم مديونية" : sel === "credit" ? "لهم رصيد عندنا" : null}
+          extra={sel === "debt" ? (r) => r.owes > 0 : sel === "credit" ? (r) => r.holds > 0 : null}
+          extraLabel={sel === "debt" ? "مدين" : sel === "credit" ? "دائن" : null}
           onClearExtra={() => setSel(null)}
           cols={[
             {
-              head: "عليه",
-              cell: (r) => <Money v={r.debt} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.debt)} strong />,
-            },
-            {
-              head: "له عندنا",
-              cell: (r) => <Money v={r.credit} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.credit)} strong />,
-            },
-            {
-              head: "منه مقدم على حجوزات لسه ما بدأتش",
-              cell: (r) => <Money v={r.prepaid} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.prepaid)} strong />,
-            },
-            {
-              head: "الصافي",
-              cell: (r) => <Money v={r.net} strong />,
-              total: (x) => <Money v={sumBy(x, (r) => r.net)} strong />,
+              head: "المبلغ",
+              cell: (r) => <Money v={r.owes || r.holds} strong />,
+              total: (x) => (
+                <Split
+                  pos={sumBy(x, (r) => r.owes)}
+                  neg={sumBy(x, (r) => r.holds)}
+                  words={["مدين", "دائن"]}
+                />
+              ),
             },
           ]}
         />
@@ -364,11 +377,11 @@ export function SuppliersTab() {
   const nav = useNavigate();
   const { q, split } = usePartySplit();
   const [sel, setSel] = useState<"owed" | "held" | null>(null);
-  const rows = split?.suppliersOnly ?? [];
-  const owed = sumBy(rows, (r) => r.owed);
-  const held = sumBy(rows, (r) => r.held);
+  const rows = useMemo(() => netSuppliers(split?.suppliersOnly ?? []), [split]);
+  const owed = sumBy(rows, (r) => r.owe);
   const ins = sumBy(rows, (r) => r.insurance);
-  const bal = sumBy(rows, (r) => r.balance);
+  const bal = sumBy(rows, (r) => r.left);
+  const held = r2(ins + bal);
   const net = r2(held - owed);
   const toggle = (k: "owed" | "held") => setSel((c) => (c === k ? null : k));
   return (
@@ -386,7 +399,7 @@ export function SuppliersTab() {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle="زي صفحة المورد: حجوزات بدأت بعد المقدم والمقاصة — دوس عشان تفلتر"
+            subtitle="اللي علينا للمورد بعد ما اتخصم منه رصيدنا ومقدمنا عنده (التأمين لوحده) — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox
@@ -424,13 +437,19 @@ export function SuppliersTab() {
       </div>
       {q.isError && <Err e={q.error} />}
       {split ? (
-        <PartyTable<SupplierRow>
+        <PartyTable<NetSupplierRow>
           title="الموردين"
           rows={rows}
           statusLabels={{ pos: "لنا عنده", neg: "علينا له", zero: "صفر" }}
           empty="مفيش موردين عليهم أو لهم أرصدة."
           open={(r) => void nav({ to: "/suppliers", search: { id: r.id } as never })}
-          extra={sel === "owed" ? (r) => r.owed > 0 : sel === "held" ? (r) => r.held > 0 : null}
+          extra={
+            sel === "owed"
+              ? (r) => r.owe > 0
+              : sel === "held"
+                ? (r) => r.left > 0 || r.insurance > 0
+                : null
+          }
           extraLabel={
             sel === "owed"
               ? "علينا لهم"
@@ -441,14 +460,14 @@ export function SuppliersTab() {
           onClearExtra={() => setSel(null)}
           cols={[
             {
-              head: "علينا",
-              cell: (r) => <Money v={r.owed} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.owed)} strong />,
+              head: "علينا له",
+              cell: (r) => <Money v={r.owe} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.owe)} strong />,
             },
             {
               head: "رصيد ومقدم عنده",
-              cell: (r) => <Money v={r.balance} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.balance)} strong />,
+              cell: (r) => <Money v={r.left} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.left)} strong />,
             },
             {
               head: "تأمين عنده",
@@ -474,9 +493,9 @@ export function BothTab() {
   const nav = useNavigate();
   const { q, split } = usePartySplit();
   const [sel, setSel] = useState<"ours" | "theirs" | null>(null);
-  const rows = split?.both ?? [];
-  const ours = sumBy(rows, (r) => r.debt + r.balance);
-  const theirs = sumBy(rows, (r) => r.credit + r.owed);
+  const rows = useMemo(() => netBoth(split?.both ?? []), [split]);
+  const ours = sumBy(rows, (r) => r.ours);
+  const theirs = sumBy(rows, (r) => r.theirs);
   const ins = sumBy(rows, (r) => r.insurance);
   const net = r2(ours - theirs);
   const toggle = (k: "ours" | "theirs") => setSel((c) => (c === k ? null : k));
@@ -495,7 +514,7 @@ export function BothTab() {
             icon={<Landmark className="size-5" />}
             illustration={<BankIllustration className="w-full" />}
             pct={null}
-            subtitle="مديونيتهم كعملاء + رصيدنا عندهم كموردين — دوس عشان تفلتر"
+            subtitle="اللي لينا عندهم صافي بعد مقاصة الناحيتين (كعملاء وكموردين) — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox
@@ -510,7 +529,7 @@ export function BothTab() {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle="رصيدهم عندنا كعملاء + اللي علينا لهم كموردين — دوس عشان تفلتر"
+            subtitle="اللي علينا لهم صافي بعد مقاصة الناحيتين — دوس عشان تفلتر"
           />
         </FilterBox>
         <FilterBox on={false} label="الصافي — إظهار الكل" onClick={() => setSel(null)}>
@@ -533,36 +552,26 @@ export function BothTab() {
       </div>
       {q.isError && <Err e={q.error} />}
       {split ? (
-        <PartyTable<BothRow>
+        <PartyTable<NetBothRow>
           title="عملاء وموردين"
           rows={rows}
           statusLabels={{ pos: "لنا", neg: "علينا", zero: "صفر" }}
           empty="مفيش جهات عميل ومورد في نفس الوقت عليها أرصدة."
           open={(r) => void nav({ to: "/party", search: { id: r.id } as never })}
-          extra={
-            sel === "ours"
-              ? (r) => r.debt + r.balance > 0
-              : sel === "theirs"
-                ? (r) => r.credit + r.owed > 0
-                : null
-          }
+          extra={sel === "ours" ? (r) => r.ours > 0 : sel === "theirs" ? (r) => r.theirs > 0 : null}
           extraLabel={sel === "ours" ? "لينا عندهم" : sel === "theirs" ? "علينا لهم" : null}
           onClearExtra={() => setSel(null)}
           cols={[
             {
-              head: "لينا عنده",
-              cell: (r) => <Money v={r.debt + r.balance} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.debt + r.balance)} strong />,
-            },
-            {
-              head: "علينا له",
-              cell: (r) => <Money v={r.credit + r.owed} />,
-              total: (x) => <Money v={sumBy(x, (r) => r.credit + r.owed)} strong />,
-            },
-            {
-              head: "الصافي",
-              cell: (r) => <Money v={r.net} strong />,
-              total: (x) => <Money v={sumBy(x, (r) => r.net)} strong />,
+              head: "المبلغ",
+              cell: (r) => <Money v={r.ours || r.theirs} strong />,
+              total: (x) => (
+                <Split
+                  pos={sumBy(x, (r) => r.ours)}
+                  neg={sumBy(x, (r) => r.theirs)}
+                  words={["لنا", "علينا"]}
+                />
+              ),
             },
           ]}
         />

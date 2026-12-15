@@ -264,9 +264,12 @@ export function DrillDrawer({
   now,
   onClose,
   onOpenCash,
+  parties: given,
 }: {
   target: DrillTarget | null;
   now: PositionNow;
+  /** the parties' rows after netting (owner 2026-12-15) — read from the server when not given */
+  parties?: PositionParties;
   onClose: () => void;
   /** opens the treasuries board inside the page (owner 2026-12-15) */
   onOpenCash?: () => void;
@@ -292,7 +295,13 @@ export function DrillDrawer({
 
   const needParties = open && wanted.its.some((x) => !isGl(x.key));
   const needGl = open && wanted.its.some((x) => isGl(x.key));
-  const parties = useQuery(companyPositionPartiesQuery(needParties));
+  const fetched = useQuery(companyPositionPartiesQuery(needParties && !given));
+  const parties = {
+    data: given ?? fetched.data,
+    isLoading: !given && fetched.isLoading,
+    isError: !given && fetched.isError,
+    error: fetched.error,
+  };
   const accounts = useQuery({ ...accountsQuery(now.day, "EGP"), enabled: needGl });
 
   const assets = totalOf(groups(now, "asset"));

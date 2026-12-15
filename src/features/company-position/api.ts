@@ -36,6 +36,11 @@ export type PositionPoint = {
   liabilities: number;
   net: number;
   cash: number;
+  /** after migration 20261215…_company_position_history_netting: past days come netted (assets / liabilities minus
+   *  `offset`), today's point has `offset` null and the page nets it itself */
+  offset?: number | null;
+  gross_assets?: number;
+  gross_liabilities?: number;
 };
 export type ProfitDay = { day: string; profit: number; bookings: number };
 export type CompanyPosition = {

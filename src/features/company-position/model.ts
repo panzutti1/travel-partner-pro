@@ -138,7 +138,7 @@ export function filterParties<T extends { name: string; net: number }>(
 
 /** top tabs: the overview, and «التفاصيل» = the page with the customers / suppliers views */
 /** «cash» = the treasuries board (`CashBoard`) inside this page (owner 2026-12-15: «يفتح في نفس الصفحة») */
-export type PositionTab = "overview" | "details" | "cash" | "income";
+export type PositionTab = "overview" | "details" | "cash" | "income" | "profit";
 export type DetailView = "customers" | "suppliers" | "both";
 
 /** one party that is both a customer and a supplier — same net as the «الكل» page (insurance is not netted) */

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  BadgeDollarSign,
   CalendarDays,
   ChartNoAxesCombined,
   ChevronLeft,
@@ -50,6 +51,7 @@ import { DrillDrawer, type DrillTarget } from "./DrillDrawer";
 import { CashBoard } from "@/features/cash-balances/CashBoard";
 import { useAuth } from "@/lib/auth";
 import { IncomeDashboard } from "./IncomeDashboard";
+import { ProfitDashboard } from "./ProfitDashboard";
 
 /** the server clamps this to the first ledger day, so "all the data" = from the start until today */
 const ALL_DATA_DAYS = 366;
@@ -106,6 +108,7 @@ const PILLS: PillDef[] = [
   { id: "suppliers", label: "الموردين", icon: Truck, tab: "details", view: "suppliers" },
   { id: "both", label: "العملاء والموردين", icon: ArrowLeftRight, tab: "details", view: "both" },
   { id: "income", label: "قائمة الدخل", icon: Receipt, tab: "income" },
+  { id: "profit", label: "تحليل الربح", icon: BadgeDollarSign, tab: "profit" },
   { id: "reports", label: "التقارير", icon: FileBarChart, href: "/balance-sheet" },
 ];
 
@@ -206,7 +209,7 @@ export function CompanyPositionPage({
         {PILLS.map((t) => {
           const on =
             "tab" in t &&
-            (t.tab === "overview" || t.tab === "cash" || t.tab === "income"
+            (t.tab === "overview" || t.tab === "cash" || t.tab === "income" || t.tab === "profit"
               ? tab === t.tab
               : tab === "details" && detailView === t.view);
           const cls = cn(
@@ -233,7 +236,7 @@ export function CompanyPositionPage({
                   to: "/company-position",
                   search: (t.tab === "overview"
                     ? {}
-                    : t.tab === "cash" || t.tab === "income"
+                    : t.tab === "cash" || t.tab === "income" || t.tab === "profit"
                       ? { tab: t.tab }
                       : t.view === "customers"
                         ? { tab: "details" }
@@ -256,6 +259,8 @@ export function CompanyPositionPage({
       )}
       {tab === "income" ? (
         <IncomeDashboard can={allows("finance.view")} />
+      ) : tab === "profit" ? (
+        <ProfitDashboard can={allows("finance.view") && allows("supplier_costs.view")} />
       ) : tab === "cash" ? (
         <CashBoard selectedId={account} onSelect={onAccount ?? (() => undefined)} />
       ) : !d || !view || !now || (tab === "overview" && !netted && !pq.isError) ? (

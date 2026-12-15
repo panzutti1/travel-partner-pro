@@ -143,7 +143,8 @@ export function SupplierCollectPlan({
   const [error, setError] = useState("");
   const save = useMutation({
     mutationFn: async () => {
-      const n = readCollected(value, outstanding, currency);
+      // more than what is left (owner 2026-12-15): the extra is planned as the customer's balance
+      const n = readCollected(value, outstanding, currency, true);
       if (!n) throw new Error("اكتب المبلغ");
       await setSupplierCollect(id, n);
     },
@@ -187,9 +188,18 @@ export function SupplierCollectPlan({
         />
       </label>
       <p className="text-xs text-muted-foreground">
-        لحد {formatMoney(outstanding, currency)}. بيتسجل فعليًا مع «تم التسكين / التنفيذ» بالمبلغ
-        اللي اتحصّل، والزيادة عن حق المورد بتتخصم من اللي علينا له.
+        الباقي على العميل {formatMoney(outstanding, currency)}. بيتسجل فعليًا مع «تم التسكين /
+        التنفيذ» بالمبلغ اللي اتحصّل، والزيادة عن حق المورد بتتخصم من اللي علينا له.
       </p>
+      {Number(value) > outstanding + 0.005 && (
+        <p role="status" className="rounded-md border border-good/40 bg-good/5 p-2 text-xs">
+          فيه{" "}
+          <b className="tabular-nums">
+            {formatMoney(Math.round((Number(value) - outstanding) * 100) / 100, currency)}
+          </b>{" "}
+          زيادة عن الباقي — لما العميل يدفعها هتتحط رصيد ليه عندنا.
+        </p>
+      )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={save.isPending}>
           حفظ

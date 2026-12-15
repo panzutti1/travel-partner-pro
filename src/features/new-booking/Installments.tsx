@@ -46,6 +46,7 @@ export function InstallmentsEditor({
   ways = REST_WAYS.map((w) => w.key),
   today,
   start = "",
+  allowExtra = false,
 }: {
   rows: Installment[];
   onRows: (r: Installment[]) => void;
@@ -56,6 +57,8 @@ export function InstallmentsEditor({
   today: string;
   /** the trip's first day (spreading, and the default date of «عند الوصول») */
   start?: string | undefined;
+  /** more than `total` is fine: the extra is planned as the customer's balance (owner 2026-12-15) */
+  allowExtra?: boolean;
 }) {
   const money = (n: number) => formatMoney(n, currency);
   const sum = installmentSums(rows).total;
@@ -166,12 +169,15 @@ export function InstallmentsEditor({
         <span
           className={cn(
             "ms-auto text-xs tabular-nums",
-            Math.abs(diff) <= 0.01 ? "text-good" : "text-warn",
+            Math.abs(diff) <= 0.01 || (allowExtra && diff < 0) ? "text-good" : "text-warn",
           )}
         >
           المجموع {money(sum)} من {money(total)}
           {diff > 0.01 && ` — فاضل ${money(diff)}`}
-          {diff < -0.01 && ` — زيادة ${money(-diff)}`}
+          {diff < -0.01 &&
+            (allowExtra
+              ? ` — ${money(-diff)} زيادة هتتحط رصيد للعميل لما يدفعها`
+              : ` — زيادة ${money(-diff)}`)}
         </span>
       </div>
     </div>

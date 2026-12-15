@@ -23,6 +23,24 @@ import {
 } from "./api";
 import { planProblem, termsLimits, termsText } from "./model";
 
+/** How the planned extra is paid, in the booking page's words. */
+export const EXTRA_WAY = {
+  transfer: "تحويل",
+  cash: "كاش",
+  arrival: "عند الوصول",
+  hotel: "عند المورد",
+} as const;
+
+/** A plan above what is left: cut from the supplier's part first, then arrival (= `ops_private.pay_plan_change`). */
+export function planFit(arrival: number, hotel: number, outstanding: number) {
+  const r = (x: number) => Math.round(x * 100) / 100;
+  const a = Number.isFinite(arrival) ? Math.max(0, arrival) : 0;
+  const h = Number.isFinite(hotel) ? Math.max(0, hotel) : 0;
+  const extra = Math.max(0, r(a + h - Math.max(0, outstanding)));
+  const cutH = Math.min(h, extra);
+  return { arrival: Math.max(0, r(a - (extra - cutH))), hotel: r(h - cutH), extra };
+}
+
 function Tile({
   icon,
   title,
@@ -76,18 +94,24 @@ function PlanEditor({
   const [error, setError] = useState("");
   const a = Number(arrival || 0);
   const h = Number(hotel || 0);
+  // more than what is left (owner 2026-12-15): what fits is the plan (cut from the supplier's part first, like the
+  // server), the rest is planned as the customer's balance
+  const fit = planFit(a, h, outstanding);
   const save = useMutation({
     mutationFn: async () => {
       if (!Number.isFinite(a) || !Number.isFinite(h)) throw new Error("اكتب المبالغ أرقام بس");
-      const bad = planProblem(t, p.total, a, h);
+      const bad = planProblem(t, p.total, fit.arrival, fit.hotel);
       if (bad) throw new Error(bad);
       if (a > 0 && !box) throw new Error("اختار الخزنة اللي العميل هيدفع فيها عند الوصول");
-      if (Math.round((a + h) * 100) > Math.round(outstanding * 100))
-        throw new Error(`أكبر من المتبقي على العميل (${formatMoney(outstanding, p.currency)})`);
       await setPlan(id, a, h, a > 0 ? box : "");
     },
     onSuccess: () => {
-      toast.success("اتحفظت طريقة الدفع");
+      toast.success(
+        "اتحفظت طريقة الدفع" +
+          (fit.extra > 0
+            ? ` — ومتوقع ${formatMoney(fit.extra, p.currency)} زيادة رصيد للعميل`
+            : ""),
+      );
       onDone();
       onClose();
     },
@@ -172,6 +196,12 @@ function PlanEditor({
           </Button>
         </div>
       </div>
+      {fit.extra > 0 && (
+        <p role="status" className="rounded-md border border-good/40 bg-good/5 p-2 text-xs">
+          فيه <b className="tabular-nums">{formatMoney(fit.extra, p.currency)}</b> زيادة عن الباقي
+          على العميل ({formatMoney(outstanding, p.currency)}) — لما يدفعها هتتحط رصيد ليه عندنا.
+        </p>
+      )}
       <FormError message={error} />
     </form>
   );
@@ -315,6 +345,20 @@ export function PlanBlock({
             />
           )}
         </div>
+
+        {p.extra_left > 0 && (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm"
+          >
+            <PiggyBank className="mt-0.5 size-4 shrink-0 text-good" />
+            <span>
+              متوقع العميل يدفع{" "}
+              <b className="tabular-nums">{formatMoney(p.extra_left, p.currency)}</b> زيادة عن الحجز
+              {p.extra_way ? ` (${EXTRA_WAY[p.extra_way]})` : ""} — لما يدفعها هتتحط رصيد ليه عندنا.
+            </span>
+          </p>
+        )}
 
         {editing && (
           <PlanEditor

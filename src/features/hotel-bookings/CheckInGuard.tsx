@@ -60,6 +60,8 @@ export function useCheckInGuard(id: string) {
     setAtMorad,
     atMoradAmount,
     hotelRecorded: Boolean(plan?.hotel_recorded),
+    /** planned ABOVE the booking at the supplier, not paid yet (owner 2026-12-15) */
+    hotelExtra: plan?.extra_way === "hotel" ? plan.extra_left : 0,
     server: Boolean(cov.data),
   };
 }

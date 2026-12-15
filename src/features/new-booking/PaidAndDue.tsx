@@ -16,6 +16,7 @@ import {
   installmentsQuery,
   setCustomerDue,
   setInstallments,
+  setPlanExtra,
   type BookingDetail,
 } from "@/features/hotel-bookings/api";
 import { rowsToEdit } from "@/features/hotel-bookings/CustomerDue";
@@ -23,7 +24,8 @@ import { ReceiptButton } from "@/features/documents/DocumentsBar";
 import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
 import { InstallmentsEditor } from "./Installments";
 import { shortDay } from "./facts";
-import { installmentsProblem, type Installment } from "./payment";
+import { installmentsProblem, trimInstallments, type Installment } from "./payment";
+import { PlanExtraNote } from "./PaymentSection";
 import { paidHow, paidRows, paidState } from "./paid-list";
 import { memberTitle } from "./FollowServices";
 
@@ -172,6 +174,8 @@ function DueForm({
   const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
   const late = initial.filter((r) => r.date && r.date < today);
   const problem = dueProblem(rows, owed, today);
+  // more than what is left (owner 2026-12-15): the latest payments are cut to fit, the rest is the planned extra
+  const plan = planOf(rows, owed);
   const save = async () => {
     if (problem) {
       toast.error(problem);
@@ -179,7 +183,8 @@ function DueForm({
     }
     setBusy(true);
     try {
-      if (rows.length >= 2) {
+      if (plan.rows.length >= 2) {
+        // the server cuts the schedule the same way and keeps the planned extra
         await setInstallments(
           anchor,
           rows.map((r) => ({
@@ -191,9 +196,19 @@ function DueForm({
         );
       } else {
         // setting one date ends a schedule by itself (and dates every service in it)
-        for (const x of ids) await setCustomerDue(x, rows[0]!.date || null, rows[0]!.way);
+        const one = plan.rows[0] ?? rows[0]!;
+        for (const x of ids) await setCustomerDue(x, one.date || null, one.way);
+        // the planned extra sits on the last service; the others lose any older one
+        const last = ids[ids.length - 1];
+        for (const x of ids)
+          await setPlanExtra(x, x === last ? plan.extra : 0, x === last ? plan.way : null);
       }
-      toast.success(rows.length >= 2 ? `اتحفظت ${rows.length} دفعات` : "اتحفظ ميعاد الدفع");
+      toast.success(
+        (plan.rows.length >= 2 ? `اتحفظت ${plan.rows.length} دفعات` : "اتحفظ ميعاد الدفع") +
+          (plan.extra > 0
+            ? ` — ومتوقع ${formatMoney(plan.extra, currency)} زيادة رصيد للعميل`
+            : ""),
+      );
       setNote("");
       await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
       void qc.invalidateQueries({ queryKey: hbKeys.all });
@@ -227,14 +242,16 @@ function DueForm({
       <InstallmentsEditor
         rows={rows}
         onRows={(r) =>
-          // one payment is always the whole rest
-          setRows(r.length === 1 ? [{ ...r[0]!, amount: String(owed) }] : r)
+          // going down to one payment: the whole rest (more may be typed — the extra is planned as his balance)
+          setRows(r.length === 1 && rows.length !== 1 ? [{ ...r[0]!, amount: String(owed) }] : r)
         }
         total={owed}
         currency={currency}
         today={today}
         start={start}
+        allowExtra
       />
+      <PlanExtraNote extra={plan.extra} money={(n) => formatMoney(n, currency)} customerName="" />
       {dirty && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -268,7 +285,20 @@ export function dueProblem(
     const d = rows[0]!.date;
     if (!d) return "حدد العميل هيدفع إمتى";
     if (d < today) return "الميعاد ده فات — اختار النهارده أو بعده";
+    const a = Number((rows[0]!.amount ?? "").replace(/,/g, ""));
+    if (rows[0]!.amount.trim() !== "" && (!Number.isFinite(a) || a < owed - 0.01))
+      return `الدفعة الواحدة = الباقي كله (${owed}) أو أكتر`;
     return null;
   }
-  return installmentsProblem(rows, owed, today);
+  return installmentsProblem(rows, owed, today, undefined, true);
+}
+
+/** What is saved: the schedule cut to what is left, and the planned extra above it (owner 2026-12-15). */
+export function planOf(rows: readonly Installment[], owed: number) {
+  if (rows.length === 1) {
+    const a = Number((rows[0]!.amount ?? "").replace(/,/g, ""));
+    const extra = Number.isFinite(a) && a > owed ? Math.round((a - owed) * 100) / 100 : 0;
+    return { rows: [...rows], extra, way: extra > 0 ? rows[0]!.way : null };
+  }
+  return trimInstallments(rows, owed);
 }

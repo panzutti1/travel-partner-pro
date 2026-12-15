@@ -152,6 +152,10 @@ export type PaymentPlan = {
   terms: PaymentTerms | null;
   /** the booking team may still change it (before sending, nothing collected yet) */
   editable: boolean;
+  /** planned ABOVE the booking (owner 2026-12-15): his balance once paid; `extra_left` = not paid yet */
+  extra_planned: number;
+  extra_way: "transfer" | "cash" | "arrival" | "hotel" | null;
+  extra_left: number;
 };
 
 export function readPlan(v: unknown): PaymentPlan | null {
@@ -183,6 +187,11 @@ export function readPlan(v: unknown): PaymentPlan | null {
     can_confirm: Boolean(o["can_confirm"]),
     terms: readTerms(o["terms"]),
     editable: Boolean(o["editable"]),
+    extra_planned: n("extra_planned"),
+    extra_way: (["transfer", "cash", "arrival", "hotel"].includes(String(o["extra_way"]))
+      ? o["extra_way"]
+      : null) as PaymentPlan["extra_way"],
+    extra_left: n("extra_left"),
   };
 }
 
@@ -273,6 +282,8 @@ export type ArrivalRow = {
   currency: string;
   arrival_amount: number;
   outstanding: number;
+  /** planned ABOVE the booking on arrival, not paid yet (owner 2026-12-15) */
+  extra?: number;
   can_confirm: boolean;
   can_collect: boolean;
   pending: ArrivalPending[];
@@ -304,6 +315,7 @@ export function arrivalsQuery(account: string, q: string) {
           ...x,
           arrival_amount: Number(x.arrival_amount),
           outstanding: Number(x.outstanding),
+          extra: Number(x.extra ?? 0),
           confirmed: Number(x.confirmed),
           pending: (x.pending ?? []).map((p) => ({ ...p, amount: Number(p.amount) })),
         })),

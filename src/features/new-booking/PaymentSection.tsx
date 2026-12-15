@@ -272,10 +272,17 @@ export function PaymentSection({
                 ways={ways.map((w) => w.key)}
                 today={today}
                 start={start}
+                allowExtra
               />
             ) : (
               <>
                 <WayPick ways={ways} value={pay.restWay} onPick={pickWay} optional={before <= 0} />
+                <LaterAmount
+                  value={pay.laterAmount ?? ""}
+                  onChange={(laterAmount) => set({ laterAmount })}
+                  rest={s.rest}
+                  money={money}
+                />
                 <DueDate
                   label="تاريخ الدفع"
                   value={pay.dueDate}
@@ -284,13 +291,14 @@ export function PaymentSection({
                 />
               </>
             )}
-            {s.arrival > 0 && (
+            {(s.arrival > 0 || (s.planExtra > 0 && s.planWay === "arrival")) && (
               <ArrivalBoxPick
                 value={pay.arrivalBox}
                 onPick={(arrivalBox) => set({ arrivalBox })}
-                amount={money(s.arrival)}
+                amount={money(s.arrival + (s.planWay === "arrival" ? s.planExtra : 0))}
               />
             )}
+            <PlanExtraNote extra={s.planExtra} money={money} customerName={customerName} />
             <p className="text-xs text-muted-foreground">
               الحجز هيتبعت للفندق / المورد على طول، والمواعيد دي بتظهر في ملف الحجز والتحصيل.
             </p>
@@ -352,10 +360,17 @@ export function PaymentSection({
                     ways={ways.map((w) => w.key)}
                     today={today}
                     start={start}
+                    allowExtra
                   />
                 ) : (
                   <>
                     <WayPick ways={ways} value={pay.restWay} onPick={pickWay} />
+                    <LaterAmount
+                      value={pay.laterAmount ?? ""}
+                      onChange={(laterAmount) => set({ laterAmount })}
+                      rest={s.rest}
+                      money={money}
+                    />
                     {(pay.restWay === "arrival" || pay.restWay === "hotel") && s.later > 0 && (
                       <p className="text-xs text-muted-foreground">
                         {pay.restWay === "arrival" ? "عند الوصول" : "في الفندق"}{" "}
@@ -372,19 +387,76 @@ export function PaymentSection({
                     />
                   </>
                 )}
-                {s.arrival > 0 && (
+                {(s.arrival > 0 || (s.planExtra > 0 && s.planWay === "arrival")) && (
                   <ArrivalBoxPick
                     value={pay.arrivalBox}
                     onPick={(arrivalBox) => set({ arrivalBox })}
-                    amount={money(s.arrival)}
+                    amount={money(s.arrival + (s.planWay === "arrival" ? s.planExtra : 0))}
                   />
                 )}
+                <PlanExtraNote extra={s.planExtra} money={money} customerName={customerName} />
               </div>
             )}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** «هيدفع كام؟» for one later way: empty = the rest; more = the planned extra (owner 2026-12-15). */
+export function LaterAmount({
+  value,
+  onChange,
+  rest,
+  money,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  rest: number;
+  money: (n: number) => string;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label>هيدفع كام؟</Label>
+      <Input
+        aria-label="هيدفع كام بعدين"
+        inputMode="decimal"
+        dir="ltr"
+        className="h-9 max-w-[12rem] tabular-nums"
+        placeholder={String(rest)}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="text-xs text-muted-foreground">
+        فاضي = الباقي ({money(rest)}). لو كتبت أكتر، الزيادة هتتحط رصيد للعميل لما يدفعها.
+      </p>
+    </div>
+  );
+}
+
+/** The extra planned above the booking: said, like money actually paid above it. */
+export function PlanExtraNote({
+  extra,
+  money,
+  customerName,
+}: {
+  extra: number;
+  money: (n: number) => string;
+  customerName: string;
+}) {
+  if (!(extra > 0)) return null;
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm"
+    >
+      <PiggyBank className="mt-0.5 size-4 shrink-0 text-good" />
+      <span>
+        فيه <b className="tabular-nums">{money(extra)}</b> زيادة عن سعر الحجز — لما{" "}
+        {customerName || "العميل"} يدفعها هتتحط رصيد ليه عندنا (الحجز نفسه بيفضل بسعره).
+      </span>
+    </p>
   );
 }
 

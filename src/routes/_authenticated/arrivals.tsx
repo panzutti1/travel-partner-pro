@@ -226,6 +226,11 @@ function ArrivalCard({ r, today }: { r: ArrivalRow; today: string }) {
           <p className="text-xs text-muted-foreground">
             من {formatMoney(r.arrival_amount, r.currency)} عند الوصول
           </p>
+          {(r.extra ?? 0) > 0 && (
+            <p className="text-xs text-good">
+              + {formatMoney(r.extra ?? 0, r.currency)} زيادة متوقعة (رصيد للعميل)
+            </p>
+          )}
         </div>
       </header>
       <p className="flex flex-wrap items-center gap-x-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
@@ -282,7 +287,8 @@ function ArrivalCard({ r, today }: { r: ArrivalRow; today: string }) {
               type="button"
               variant={isToday || late ? "default" : "outline"}
               onClick={() => {
-                setAmount(String(r.outstanding));
+                // with the extra planned on arrival (owner 2026-12-15): it becomes his balance
+                setAmount(String(Math.round((r.outstanding + (r.extra ?? 0)) * 100) / 100));
                 setOpen(true);
               }}
             >

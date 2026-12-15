@@ -194,7 +194,8 @@ function CollectDialog({
   const [error, setError] = useState("");
   const save = useMutation({
     mutationFn: async (mode: "plan" | "record") => {
-      const n = readCollected(value, b.outstanding, b.currency, mode === "record");
+      // planned or done, more than what is left is fine (owner 2026-12-07 / 2026-12-15): the extra is his balance
+      const n = readCollected(value, b.outstanding, b.currency, true);
       if (mode === "record") {
         if (!n) throw new Error("اكتب المبلغ اللي العميل دفعه");
         await recordSupplierCollected(b.reservation_id, n);
@@ -257,8 +258,8 @@ function CollectDialog({
           {extra > 0.005 && (
             <p className="rounded-md bg-warn/15 p-2 text-xs">
               فيه <b className="tabular-nums">{formatMoney(extra, b.currency)}</b> زيادة على الباقي
-              — لو العميل دفعها خلاص هتتحط رصيد للعميل عندنا، و{word} يبقى عليه المبلغ ده لينا.
-              (التخطيط قبل الدفع لحد الباقي بس.)
+              — لو العميل دفعها خلاص هتتحط رصيد للعميل عندنا، و{word} يبقى عليه المبلغ ده لينا. ولو
+              لسه هيدفع، الزيادة بتتسجل متوقعة وبتبقى رصيد له لما يدفعها.
             </p>
           )}
           <FormError message={error} />

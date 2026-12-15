@@ -2,6 +2,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
+import { dropResidue } from "./model";
 
 export type PositionAssets = {
   cash: number;
@@ -117,25 +118,30 @@ export function companyPositionPartiesQuery(enabled: boolean) {
       const n = (v: unknown) => Number(v ?? 0);
       return {
         today: d.today,
-        customers: (d.customers ?? []).map((x) => ({
-          ...x,
-          debt: n(x.debt),
-          credit: n(x.credit),
-          prepaid: n(x.prepaid),
-          net: n(x.net),
-          ...(x.bk == null ? {} : { bk: n(x.bk) }),
-          ...(x.opening == null ? {} : { opening: n(x.opening) }),
-          ...(x.free == null ? {} : { free: n(x.free) }),
-        })),
-        suppliers: (d.suppliers ?? []).map((x) => ({
-          ...x,
-          owed: n(x.owed),
-          held: n(x.held),
-          insurance: n(x.insurance),
-          balance: n(x.balance),
-          ...(x.advance == null ? {} : { advance: n(x.advance) }),
-          net: n(x.net),
-        })),
+        // rows made only of rounding residues (< 1 EGP) show as zero — report only (`dropResidue`)
+        customers: (d.customers ?? []).map((x) =>
+          dropResidue({
+            ...x,
+            debt: n(x.debt),
+            credit: n(x.credit),
+            prepaid: n(x.prepaid),
+            net: n(x.net),
+            ...(x.bk == null ? {} : { bk: n(x.bk) }),
+            ...(x.opening == null ? {} : { opening: n(x.opening) }),
+            ...(x.free == null ? {} : { free: n(x.free) }),
+          }),
+        ),
+        suppliers: (d.suppliers ?? []).map((x) =>
+          dropResidue({
+            ...x,
+            owed: n(x.owed),
+            held: n(x.held),
+            insurance: n(x.insurance),
+            balance: n(x.balance),
+            ...(x.advance == null ? {} : { advance: n(x.advance) }),
+            net: n(x.net),
+          }),
+        ),
       };
     },
     placeholderData: (prev) => prev,

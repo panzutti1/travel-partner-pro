@@ -140,3 +140,20 @@ describe("income dashboard model", () => {
     );
   });
 });
+
+describe("report-only rounding residues", () => {
+  it("a party made only of figures under 1 EGP shows as zero; real amounts stay", async () => {
+    const { dropResidue } = await import("@/features/company-position/model");
+    const yasin = {
+      id: "x",
+      name: "MOHAMMAD YASIN",
+      debt: 0,
+      credit: 0.01,
+      free: 0.01,
+      net: -0.01,
+    };
+    expect(dropResidue(yasin)).toEqual({ ...yasin, credit: 0, free: 0, net: 0 });
+    const real = { id: "y", name: "B", debt: 250, credit: 0.4, net: 249.6 };
+    expect(dropResidue(real)).toBe(real);
+  });
+});

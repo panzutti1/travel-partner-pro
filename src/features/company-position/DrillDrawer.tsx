@@ -263,10 +263,13 @@ export function DrillDrawer({
   target,
   now,
   onClose,
+  onOpenCash,
 }: {
   target: DrillTarget | null;
   now: PositionNow;
   onClose: () => void;
+  /** opens the treasuries board inside the page (owner 2026-12-15) */
+  onOpenCash?: () => void;
 }) {
   const open = target !== null;
   const all = useMemo(() => items(now), [now]);
@@ -332,6 +335,18 @@ export function DrillDrawer({
               loading={parties.isLoading || accounts.isLoading}
             />
           ))}
+          {onOpenCash && wanted.its.some((x) => x.key === "cash") && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenCash();
+              }}
+              className="w-full cursor-pointer rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
+            >
+              افتح الخزائن والبنوك بالتفصيل
+            </button>
+          )}
           {(parties.isError || accounts.isError) && (
             <p className="rounded-xl border border-destructive/40 p-3 text-xs text-destructive">
               {((parties.error ?? accounts.error) as Error).message}

@@ -63,9 +63,12 @@ export function companyPositionQuery(days: number) {
       return r.data as unknown as CompanyPosition;
     },
     placeholderData: (prev) => prev,
-    // the figures follow the books: re-read every few seconds while the page is open
-    refetchInterval: 8_000,
-    staleTime: 4_000,
+    // the figures follow the books, but one read costs ~8 s of database time (every past day rebuilt with the cards'
+    // rules) — re-reading every 8 s kept a database core busy per open tab and slowed the whole system (2026-12-15).
+    // Every 2 minutes while the tab is visible; «تحديث» re-reads at once.
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
+    staleTime: 60_000,
   });
 }
 
@@ -131,7 +134,9 @@ export function companyPositionPartiesQuery(enabled: boolean) {
       };
     },
     placeholderData: (prev) => prev,
-    refetchInterval: 15_000,
-    staleTime: 8_000,
+    // ~2.3 s per read: every 2 minutes, not every 15 s (2026-12-15, see above)
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
+    staleTime: 60_000,
   });
 }

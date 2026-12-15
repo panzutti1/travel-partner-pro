@@ -2,8 +2,8 @@
 // (الصافي), then everything under them (owner 2026-12-15, «Exact UI/UX Redesign», `FinancialStory.tsx`): insight
 // banner, the two doughnuts, the waterfall to the net, the history, the accounts table, the note; every slice / bar /
 // row opens the drill-down drawer (`DrillDrawer.tsx`) with the actual records.
-// General manager only (server + `company_position.view`). Always live: it reads ALL the data (from the first ledger
-// day) and re-reads itself every few seconds — there is no "last N days" to pick. «إزاي اتحسب» sits behind a small (i).
+// General manager only (server + `company_position.view`). Live: it reads ALL the data (from the first ledger
+// day) and re-reads itself every 2 minutes (one read ≈ 8 s of database time) — there is no "last N days" to pick. «إزاي اتحسب» sits behind a small (i).
 import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";

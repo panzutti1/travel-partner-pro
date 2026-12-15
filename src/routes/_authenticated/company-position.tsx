@@ -6,21 +6,23 @@ import { CompanyPositionPage } from "@/features/company-position/CompanyPosition
 import type { DetailView, PositionTab } from "@/features/company-position/model";
 
 // ?tab=details opens «التفاصيل» (customers by default, &view=suppliers for the suppliers); ?tab=cash opens the treasuries
-// board in this page (&account=<id> = the picked account); no tab = the overview
+// board in this page (&account=<id> = the picked account); ?tab=income = «قائمة الدخل»; no tab = the overview
 type Search = { tab?: PositionTab; view?: DetailView; account?: string };
 
 export const Route = createFileRoute("/_authenticated/company-position")({
   validateSearch: (s: Record<string, unknown>): Search =>
-    s["tab"] === "cash"
-      ? { tab: "cash", ...(typeof s["account"] === "string" ? { account: s["account"] } : {}) }
-      : s["tab"] === "details"
-        ? {
-            tab: "details",
-            ...(s["view"] === "suppliers" || s["view"] === "both"
-              ? { view: s["view"] as DetailView }
-              : {}),
-          }
-        : {},
+    s["tab"] === "income"
+      ? { tab: "income" }
+      : s["tab"] === "cash"
+        ? { tab: "cash", ...(typeof s["account"] === "string" ? { account: s["account"] } : {}) }
+        : s["tab"] === "details"
+          ? {
+              tab: "details",
+              ...(s["view"] === "suppliers" || s["view"] === "both"
+                ? { view: s["view"] as DetailView }
+                : {}),
+            }
+          : {},
   head: () => ({
     meta: [
       { title: "المركز المالي — Valley X" },

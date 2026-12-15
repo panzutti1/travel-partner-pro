@@ -18,6 +18,7 @@ import {
   FileBarChart,
   Landmark,
   LayoutDashboard,
+  Receipt,
   RefreshCw,
   Truck,
   Users,
@@ -43,6 +44,8 @@ import {
 } from "./FinancialStory";
 import { DrillDrawer, type DrillTarget } from "./DrillDrawer";
 import { CashBoard } from "@/features/cash-balances/CashBoard";
+import { useAuth } from "@/lib/auth";
+import { IncomeDashboard } from "./IncomeDashboard";
 
 /** the server clamps this to the first ledger day, so "all the data" = from the start until today */
 const ALL_DATA_DAYS = 366;
@@ -98,6 +101,7 @@ const PILLS: PillDef[] = [
   { id: "customers", label: "العملاء", icon: Users, tab: "details", view: "customers" },
   { id: "suppliers", label: "الموردين", icon: Truck, tab: "details", view: "suppliers" },
   { id: "both", label: "العملاء والموردين", icon: ArrowLeftRight, tab: "details", view: "both" },
+  { id: "income", label: "قائمة الدخل", icon: Receipt, tab: "income" },
   { id: "reports", label: "التقارير", icon: FileBarChart, href: "/balance-sheet" },
 ];
 
@@ -114,6 +118,7 @@ export function CompanyPositionPage({
   onAccount?: (id: string) => void;
 }) {
   const nav = useNavigate();
+  const { allows } = useAuth();
   const q = useQuery(companyPositionQuery(ALL_DATA_DAYS));
   // the overview is shown AFTER netting (owner 2026-12-15, `netting.ts`): it needs the parties' rows too
   const pq = useQuery(companyPositionPartiesQuery(tab === "overview"));
@@ -197,8 +202,8 @@ export function CompanyPositionPage({
         {PILLS.map((t) => {
           const on =
             "tab" in t &&
-            (t.tab === "overview"
-              ? tab === "overview"
+            (t.tab === "overview" || t.tab === "cash" || t.tab === "income"
+              ? tab === t.tab
               : tab === "details" && detailView === t.view);
           const cls = cn(
             "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold shadow-sm transition-colors",
@@ -224,8 +229,8 @@ export function CompanyPositionPage({
                   to: "/company-position",
                   search: (t.tab === "overview"
                     ? {}
-                    : t.tab === "cash"
-                      ? { tab: "cash" }
+                    : t.tab === "cash" || t.tab === "income"
+                      ? { tab: t.tab }
                       : t.view === "customers"
                         ? { tab: "details" }
                         : { tab: "details", view: t.view }) as never,
@@ -245,7 +250,9 @@ export function CompanyPositionPage({
           {(q.error as Error).message}
         </p>
       )}
-      {tab === "cash" ? (
+      {tab === "income" ? (
+        <IncomeDashboard can={allows("finance.view")} />
+      ) : tab === "cash" ? (
         <CashBoard selectedId={account} onSelect={onAccount ?? (() => undefined)} />
       ) : !d || !view || !now || (tab === "overview" && !netted && !pq.isError) ? (
         <p className="text-sm text-muted-foreground">بيتحمل…</p>

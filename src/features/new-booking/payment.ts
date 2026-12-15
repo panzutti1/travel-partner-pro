@@ -40,6 +40,8 @@ export type PayState = {
   installments: Installment[];
   /** the cashbox the customer pays into on arrival (any active cashbox; owner 2026-12-05) */
   arrivalBox: string;
+  /** «هيدفع كام؟» for one later way: empty = the rest; more than the rest = the planned extra (owner 2026-12-15) */
+  laterAmount: string;
 };
 
 export type PayWay = Exclude<RestWay, "">;
@@ -56,6 +58,7 @@ export const emptyPay = (): PayState => ({
   split: false,
   installments: [],
   arrivalBox: "",
+  laterAmount: "",
 });
 
 /** A draft saved before the new fields keeps working. */
@@ -71,6 +74,7 @@ export const restorePay = (p: Partial<PayState> | undefined): PayState => {
     restWay: REST_WAYS.some((w) => w.key === p?.restWay) ? (p!.restWay as RestWay) : "",
     split: p?.split === true,
     arrivalBox: typeof p?.arrivalBox === "string" ? p.arrivalBox : "",
+    laterAmount: typeof p?.laterAmount === "string" ? p.laterAmount : "",
     installments: Array.isArray(p?.installments)
       ? p!.installments
           .filter((x) => x && REST_WAYS.some((w) => w.key === x.way))
@@ -121,6 +125,29 @@ export function installmentSums(rows: readonly Installment[]) {
   return { ...by, total: r2(by.transfer + by.cash + by.arrival + by.hotel) };
 }
 
+/** A schedule above what is left: the latest payments are cut down (dropped at 0) and the cut part is the planned
+    extra, paid the way of the latest payment — the server's `ops_private.inst_trim_extra` does the same. */
+export function trimInstallments(rows: readonly Installment[], owed: number) {
+  const sorted = [...rows].sort((a, b) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : a.key - b.key,
+  );
+  const total = installmentSums(sorted).total;
+  let rem = r2(total - Math.max(0, owed));
+  if (rem <= 0.01) return { rows: sorted, extra: 0, way: null as PayWay | null };
+  const extra = rem;
+  let way: PayWay | null = null;
+  const out = sorted.map((r) => ({ ...r }));
+  for (let i = out.length - 1; i >= 0 && rem > 0; i--) {
+    const row = out[i]!;
+    const a = num(row.amount) || 0;
+    const cut = Math.min(rem, a);
+    if (!way) way = row.way;
+    row.amount = String(r2(a - cut));
+    rem = r2(rem - cut);
+  }
+  return { rows: out.filter((r) => (num(r.amount) || 0) > 0), extra, way };
+}
+
 /** A problem in a schedule that must add up to `total` (null = fine). Used at booking and on the
     booking page. */
 export function installmentsProblem(
@@ -128,6 +155,7 @@ export function installmentsProblem(
   total: number,
   today: string,
   ways: readonly PayWay[] = ["transfer", "cash", "arrival", "hotel"],
+  allowExtra = false,
 ): string | null {
   if (rows.length < 2) return "الدفعات: لازم دفعتين أو أكتر (أو اختار دفعة واحدة)";
   if (rows.length > 24) return "الدفعات: أكتر حاجة 24 دفعة";
@@ -139,6 +167,8 @@ export function installmentsProblem(
     if (!ways.includes(r.way)) return `الدفعة ${i + 1}: الطريقة دي مش متاحة للخدمات دي`;
   }
   const sum = installmentSums(rows).total;
+  // more than what is left (owner 2026-12-15): the extra is planned as the customer's balance
+  if (allowExtra && sum > total) return null;
   if (Math.abs(sum - total) > 0.01)
     return sum < total
       ? `الدفعات: فاضل ${r2(total - sum)} مش متقسم`
@@ -244,7 +274,18 @@ export function paySummary(
   const extra = r2(Math.max(0, now - total));
   // what goes on arrival / at the hotel: the picked way for the whole rest, or the instalments' parts
   const split = pay.split && !other;
-  const sums = installmentSums(pay.installments);
+  // a schedule above the rest: the latest payments are cut to fit, the cut part is the planned extra
+  const trim = split ? trimInstallments(pay.installments, rest) : null;
+  const sums = installmentSums(trim ? trim.rows : pay.installments);
+  // «هيدفع كام؟» above the rest for one later way (owner 2026-12-15)
+  const later =
+    !split && rest > 0 && (pay.laterAmount ?? "").trim() !== "" ? num(pay.laterAmount) : NaN;
+  const planExtra = trim
+    ? trim.extra
+    : Number.isFinite(later) && later > rest
+      ? r2(later - rest)
+      : 0;
+  const planWay: PayWay | "" = trim ? (trim.way ?? "") : planExtra > 0 ? pay.restWay : "";
   let wantArrival = split ? sums.arrival : pay.restWay === "arrival" ? rest : 0;
   let wantHotel = split ? sums.hotel : pay.restWay === "hotel" ? rest : 0;
   // what he paid the supplier now goes on the new services in order, each up to its price; anything above all of
@@ -286,6 +327,11 @@ export function paySummary(
     supplier,
     now,
     extra,
+    /** planned above the booking (paid later): it becomes his balance once he pays it */
+    planExtra,
+    planWay,
+    /** the schedule as it is saved (cut to the rest when it adds up to more) */
+    planRows: trim ? trim.rows : pay.installments,
     /** still owed after what is paid now */
     rest,
     arrival,
@@ -313,7 +359,7 @@ export function payProblem(
 ): string | null {
   const s = paySummary(rows, pay, currency, available, fx);
   const boxProblem =
-    s.arrival > 0 && !pay.arrivalBox
+    (s.arrival > 0 || (s.planExtra > 0 && s.planWay === "arrival")) && !pay.arrivalBox
       ? "الدفع: اختار الخزنة اللي العميل هيدفع فيها عند الوصول"
       : null;
   const dateProblem = (what: string) => {
@@ -328,12 +374,25 @@ export function payProblem(
       s.rest,
       today,
       restWays(rows, currency).map((w) => w.key),
+      true,
     );
     if (err) return err;
     if (s.overflow > 0.01) return "الدفعات: عند الوصول / في الفندق أكبر من المسموح للخدمات دي";
     return null;
   };
+  // «هيدفع كام؟» (owner 2026-12-15): empty = the rest, more = the planned extra, never less than the rest
+  const laterProblem = () => {
+    if (s.split || s.rest <= 0 || (pay.laterAmount ?? "").trim() === "") return null;
+    const v = num(pay.laterAmount);
+    if (Number.isNaN(v) || v < 0) return "الدفع: اكتب المبلغ اللي هيدفعه بعدين رقم موجب";
+    if (v < s.rest - 0.01)
+      return `الدفع: المبلغ أقل من الباقي (${s.rest}) — سيبه فاضي أو اكتب الباقي أو أكتر`;
+    if (s.planExtra > 0 && !s.planWay) return "الدفع: اختار الزيادة هتتدفع إزاي";
+    return null;
+  };
   if (boxProblem) return boxProblem;
+  const lp = laterProblem();
+  if (lp) return lp;
   if (!pay.now) {
     if (s.split && s.rest > 0) return splitProblem();
     if (pay.restWay && !restWays(rows, currency).some((w) => w.key === pay.restWay))
@@ -384,16 +443,28 @@ export function payPayload(
       return [k, supplierNow ? { ...part, supplier_now: supplierNow } : part];
     }),
   );
-  const split = s.split && s.rest > 0;
-  const due = s.needsDate && !split ? pay.dueDate : "";
+  // a schedule cut down to one payment by the planned extra is saved as one date
+  const one = s.split && s.rest > 0 && s.planRows.length === 1 ? s.planRows[0] : null;
+  const split = s.split && s.rest > 0 && !one;
+  const due = one ? one.date : s.needsDate && !split ? pay.dueDate : "";
   const installments: Json[] = split
-    ? pay.installments.map((r) => ({ date: r.date, amount: num(r.amount), way: r.way }))
+    ? s.planRows.map((r) => ({ date: r.date, amount: num(r.amount), way: r.way }))
     : [];
-  const sched = split ? { installments } : {};
+  const extra =
+    s.planExtra > 0 && s.planWay
+      ? {
+          extra_planned: s.planExtra,
+          extra_way: s.planWay,
+          extra_currency: currency,
+          ...(s.planWay === "arrival" && pay.arrivalBox ? { extra_box: pay.arrivalBox } : {}),
+        }
+      : {};
+  const sched = { ...(split ? { installments } : {}), ...extra };
+  const way = one ? one.way : pay.restWay;
   if (!pay.now)
     return {
       lines,
-      group: { payments: [], due_date: due, rest_way: split ? "" : pay.restWay, ...sched },
+      group: { payments: [], due_date: due, rest_way: split ? "" : way, ...sched },
     };
   const payments: Json[] = [];
   if (num(pay.transfer.amount) > 0)
@@ -416,7 +487,7 @@ export function payPayload(
       ...(num(pay.balance) > 0 ? { use_balance: { [currency]: num(pay.balance) } } : {}),
       payments,
       due_date: due,
-      rest_way: s.rest > 0 && !split ? pay.restWay : "",
+      rest_way: s.rest > 0 && !split ? way : "",
       ...sched,
     },
   };

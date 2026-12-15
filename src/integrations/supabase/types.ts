@@ -11737,6 +11737,10 @@ export type Database = {
           supplier_paid: number;
         }[];
       };
+      booking_plan_extra_set: {
+        Args: { _amount: number; _reservation: string; _way: string };
+        Returns: Json;
+      };
       booking_set_customer_due: {
         Args: { _date: string; _reservation: string; _way: string };
         Returns: undefined;

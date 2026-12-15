@@ -313,14 +313,7 @@ export type ServiceInfo = {
   supplier: { id: string; name: string; phone: string | null };
 };
 export type ServiceKind =
-  | "flight"
-  | "hajj"
-  | "umrah"
-  | "visa"
-  | "transport"
-  | "daytrip"
-  | "hotel"
-  | "other";
+  "flight" | "hajj" | "umrah" | "visa" | "transport" | "daytrip" | "hotel" | "other";
 export type BookingDetail = {
   reservation_id: string;
   kind: BookingKind;
@@ -578,6 +571,15 @@ export async function setCustomerDue(id: string, date: string | null, way: strin
   });
   if (r.error) fail(r.error, "تعذر حفظ ميعاد الدفع.");
 }
+/** The amount planned ABOVE the booking (owner 2026-12-15): it becomes his balance once he pays it; 0 clears it. */
+export async function setPlanExtra(id: string, amount: number, way: string | null) {
+  const r = await supabase.rpc("booking_plan_extra_set", {
+    _reservation: id,
+    _amount: amount,
+    _way: (way ?? null) as string,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ الزيادة المتوقعة.");
+}
 /** «على كذا دفعة»: the customer's instalments (public.booking_installments; null = one date). */
 export type InstallmentRow = {
   id: string;
@@ -827,18 +829,21 @@ export async function customerDeposit(args: {
   /** «تسجيل دفع» (owner 2026-11-29): stays as his balance, or pays his open bookings once confirmed */
   purpose: "balance" | "debt";
 }) {
-  const r = await supabase.rpc("customer_payment_record" as never, {
-    _key: args.key,
-    _party: args.party,
-    _amount: args.amount,
-    _account: args.account,
-    _method: args.method,
-    _transfer_ref: args.transferRef,
-    _receiver: args.receiver,
-    _doc_date: args.date,
-    _notes: args.notes,
-    _purpose: args.purpose,
-  } as never);
+  const r = await supabase.rpc(
+    "customer_payment_record" as never,
+    {
+      _key: args.key,
+      _party: args.party,
+      _amount: args.amount,
+      _account: args.account,
+      _method: args.method,
+      _transfer_ref: args.transferRef,
+      _receiver: args.receiver,
+      _doc_date: args.date,
+      _notes: args.notes,
+      _purpose: args.purpose,
+    } as never,
+  );
   if (r.error) fail(r.error, "تعذر تسجيل الدفع.");
   return r.data as unknown as { id: string; ref: string };
 }

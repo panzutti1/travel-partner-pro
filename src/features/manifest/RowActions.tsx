@@ -51,6 +51,16 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
   useEffect(() => {
     if (guard.atMorad && guard.atMoradAmount > 0) setCollected(String(guard.atMoradAmount));
   }, [guard.atMorad, guard.atMoradAmount]);
+  // the extra planned at the supplier (owner 2026-12-15) starts in the field too — it becomes his balance
+  useEffect(() => {
+    if (!(guard.hotelExtra > 0) || guard.atMorad) return;
+    const base = canCollect && row.at_hotel > 0 ? Math.min(row.at_hotel, row.outstanding) : 0;
+    setCollected((v) =>
+      v === "" || Number(v) === base
+        ? String(Math.round((base + guard.hotelExtra) * 100) / 100)
+        : v,
+    );
+  }, [guard.hotelExtra, guard.atMorad, canCollect, row.at_hotel, row.outstanding]);
 
   async function go() {
     if (!guard.gate.ok) {

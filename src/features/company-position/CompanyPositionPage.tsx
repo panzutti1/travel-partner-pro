@@ -24,7 +24,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { companyPositionQuery, type CompanyPosition } from "./api";
+import { companyPositionPartiesQuery, companyPositionQuery, type CompanyPosition } from "./api";
+import { netPosition, netSeries } from "./netting";
 import { ASSET_LINES, LIABILITY_LINES, sum } from "./model";
 import { FinancialKpiCard, InfoHint } from "./components";
 import { PALETTE, egp } from "./tokens";
@@ -63,6 +64,30 @@ function Lines({ rows }: { rows: { label: string; value: number }[] }) {
   );
 }
 
+/** small line under a card: the figure before netting */
+function Before({ v }: { v: number }) {
+  return (
+    <span className="block">
+      قبل المقاصة: <bdi className="whitespace-nowrap">{egp(v)}</bdi>
+    </span>
+  );
+}
+
+/** inside the (i): what the netting took off */
+function NettingNote({ n }: { n: import("./netting").Netted | null }) {
+  if (!n || n.offset.total <= 0) return null;
+  return (
+    <p className="rounded-lg bg-sky-50 p-3 text-sky-900">
+      الأرقام بعد المقاصة: لو عميل عليه فلوس وليه فلوس عندنا في نفس الوقت (أو مورد علينا له ولينا
+      رصيد عنده)، بنشيل الأقل من الناحيتين. اتشال {egp(n.offset.total)}
+      {n.offset.customers > 0 && ` (عملاء ${egp(n.offset.customers)})`}
+      {n.offset.suppliers > 0 && ` (موردين ${egp(n.offset.suppliers)})`} من الأصول ومن الخصوم،
+      والصافي ما اتغيرش. ده عرض في التقرير بس — حسابات العملاء والموردين ما اتغيرتش. التأمين عند
+      الموردين مش بيدخل في المقاصة.
+    </p>
+  );
+}
+
 /** the pills under the title (design): the overview, the parties' views, and links to the cash and report pages */
 type PillDef = { id: string; label: string; icon: typeof Users } & (
   { tab: PositionTab; view?: DetailView } | { href: "/balance-sheet" }
@@ -90,22 +115,29 @@ export function CompanyPositionPage({
 }) {
   const nav = useNavigate();
   const q = useQuery(companyPositionQuery(ALL_DATA_DAYS));
+  // the overview is shown AFTER netting (owner 2026-12-15, `netting.ts`): it needs the parties' rows too
+  const pq = useQuery(companyPositionPartiesQuery(tab === "overview"));
   const d: CompanyPosition | undefined = q.data;
+  const netted = useMemo(() => (d && pq.data ? netPosition(d.now, pq.data) : null), [d, pq.data]);
+  const hist = useMemo(() => (d ? netSeries(d.series, d.today, netted) : null), [d, netted]);
+  const now = netted?.now ?? d?.now;
 
   const view = useMemo(() => {
-    if (!d) return null;
-    const assets = sum(d.now.assets);
-    const liab = sum(d.now.liabilities);
+    if (!d || !now || !hist) return null;
+    const assets = sum(now.assets);
+    const liab = sum(now.liabilities);
+    const none = { pct: null as number | null, delta: undefined, since: null };
     return {
       assets,
       liab,
       net: Math.round((assets - liab) * 100) / 100,
-      // the % on the cards: against the last day of the month before (owner 2026-12-15)
-      a: monthChange(d.series, d.today, "assets"),
-      l: monthChange(d.series, d.today, "liabilities"),
-      n: monthChange(d.series, d.today, "net"),
+      // the % on the cards: against the last day of the month before (owner 2026-12-15); netted against netted —
+      // without the history migration the assets / liabilities % would compare netted with gross, so it is hidden
+      a: hist.netted ? monthChange(hist.series, d.today, "assets") : none,
+      l: hist.netted ? monthChange(hist.series, d.today, "liabilities") : none,
+      n: monthChange(hist.series, d.today, "net"),
     };
-  }, [d]);
+  }, [d, now, hist]);
   const [drill, setDrill] = useState<DrillTarget | null>(null);
 
   const stamp = d
@@ -215,7 +247,7 @@ export function CompanyPositionPage({
       )}
       {tab === "cash" ? (
         <CashBoard selectedId={account} onSelect={onAccount ?? (() => undefined)} />
-      ) : !d || !view ? (
+      ) : !d || !view || !now || (tab === "overview" && !netted && !pq.isError) ? (
         <p className="text-sm text-muted-foreground">بيتحمل…</p>
       ) : tab === "details" ? (
         <div className="space-y-4">
@@ -245,15 +277,19 @@ export function CompanyPositionPage({
               illustration={<BankIllustration className="w-full" />}
               pct={view.a.pct}
               delta={view.a.delta}
+              subtitle={
+                netted && netted.offset.total > 0 ? <Before v={netted.gross.assets} /> : undefined
+              }
               info={
                 <InfoHint title="أصول الشركة — إزاي اتحسبت">
                   <Lines
-                    rows={ASSET_LINES.map((x) => ({ label: x.label, value: d.now.assets[x.key] }))}
+                    rows={ASSET_LINES.map((x) => ({ label: x.label, value: now.assets[x.key] }))}
                   />
                   <p>
                     من اللي عند الموردين: تأمين {egp(d.insurance)} ورصيد{" "}
-                    {egp(Math.max(d.now.assets.suppliers_held - d.insurance, 0))}.
+                    {egp(Math.max(now.assets.suppliers_held - d.insurance, 0))}.
                   </p>
+                  <NettingNote n={netted} />
                   <p className="text-muted-foreground">
                     إزاي اتحسب: أرصدة كل الخزن والبنوك من الدفاتر (من غير التحويلات اللي لسه
                     الحسابات ما أكدتهاش) + اللي العملاء عليهم على حجوزات بدأت تنفيذها (سعر البيع −
@@ -273,20 +309,23 @@ export function CompanyPositionPage({
               pct={view.l.pct}
               delta={view.l.delta}
               subtitle={
-                d.now.future_supplier_cost > 0 ? (
-                  <>
-                    حجوزات جاية لسه ما بدأتش:{" "}
-                    <bdi className="whitespace-nowrap">{egp(d.now.future_supplier_cost)}</bdi> — مش
-                    داخلة في الخصوم
-                  </>
-                ) : undefined
+                <>
+                  {netted && netted.offset.total > 0 && <Before v={netted.gross.liabilities} />}
+                  {d.now.future_supplier_cost > 0 && (
+                    <span className="block">
+                      حجوزات جاية لسه ما بدأتش:{" "}
+                      <bdi className="whitespace-nowrap">{egp(d.now.future_supplier_cost)}</bdi> —
+                      مش داخلة في الخصوم
+                    </span>
+                  )}
+                </>
               }
               info={
                 <InfoHint title="الخصوم — إزاي اتحسبت">
                   <Lines
                     rows={LIABILITY_LINES.map((x) => ({
                       label: x.label,
-                      value: d.now.liabilities[x.key] ?? 0,
+                      value: now.liabilities[x.key] ?? 0,
                     }))}
                   />
                   <p className="rounded-lg bg-amber-50 p-3 text-amber-800">
@@ -303,6 +342,7 @@ export function CompanyPositionPage({
                     {d.now.missing_cost_bookings > 0 &&
                       ` (${d.now.missing_cost_bookings} حجز تكلفته لسه ما اتسجلتش فمش محسوب.)`}
                   </p>
+                  <NettingNote n={netted} />
                 </InfoHint>
               }
             />
@@ -334,18 +374,28 @@ export function CompanyPositionPage({
             />
           </div>
 
-          <InsightBanner now={d.now} />
-          <Doughnuts now={d.now} onPick={setDrill} />
-          <Waterfall now={d.now} onPick={setDrill} />
-          <History series={d.series} today={d.today} />
-          <AccountsTable now={d.now} onPick={setDrill} />
+          {pq.isError && (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+              مقدرناش نجيب جدول الأطراف، فالأرقام دي قبل المقاصة. {(pq.error as Error).message}
+            </p>
+          )}
+          <InsightBanner now={now} />
+          <Doughnuts now={now} onPick={setDrill} />
+          <Waterfall now={now} onPick={setDrill} />
+          <History
+            series={hist?.series ?? d.series}
+            today={d.today}
+            beforeNetting={!hist?.netted}
+          />
+          <AccountsTable now={now} onPick={setDrill} />
           <FutureCostNote
             amount={d.now.future_supplier_cost}
             missing={d.now.missing_cost_bookings}
           />
           <DrillDrawer
             target={drill}
-            now={d.now}
+            now={now}
+            {...(netted ? { parties: netted.parties } : {})}
             onClose={() => setDrill(null)}
             onOpenCash={() =>
               void nav({ to: "/company-position", search: { tab: "cash" } as never })

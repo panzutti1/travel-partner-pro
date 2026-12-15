@@ -429,7 +429,16 @@ const RANGES: { kind: "30" | "90" | "180"; label: string }[] = [
   { kind: "180", label: "180 يوم" },
 ];
 
-export function History({ series, today }: { series: readonly PositionPoint[]; today: string }) {
+export function History({
+  series,
+  today,
+  beforeNetting = false,
+}: {
+  series: readonly PositionPoint[];
+  today: string;
+  /** the history is gross (the netting migration is not applied yet): say so */
+  beforeNetting?: boolean;
+}) {
   const first = useMemo(() => [...series].map((p) => p.day).sort()[0] ?? today, [series, today]);
   const [r, setR] = useState<Range>({ kind: "30" });
   const [from, setFrom] = useState(first);
@@ -451,7 +460,11 @@ export function History({ series, today }: { series: readonly PositionPoint[]; t
   ] as const;
   return (
     <Panel
-      title="تطور المركز المالي عبر الزمن"
+      title={
+        beforeNetting
+          ? "تطور المركز المالي عبر الزمن (قبل المقاصة)"
+          : "تطور المركز المالي عبر الزمن"
+      }
       icon={<TrendingUp className="size-5" style={{ color: PALETTE.blue }} />}
       actions={
         <div className="flex flex-wrap items-center gap-1.5">
@@ -516,6 +529,11 @@ export function History({ series, today }: { series: readonly PositionPoint[]; t
             />
           </label>
         </div>
+      )}
+      {beforeNetting && (
+        <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          الرسم ده لسه بالأرقام قبل المقاصة — خط الصافي هو هو في الحالتين.
+        </p>
       )}
       {last && (
         <div className="mb-2 flex flex-wrap gap-2">

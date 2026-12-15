@@ -1,4 +1,4 @@
--- Rollback-only, after the text of 20261215213000_planned_extra.sql in the same transaction, on the live bookings of
+-- Rollback-only, after the text of 20261215220642_planned_extra.sql in the same transaction, on the live bookings of
 -- 2026-12-15 (pick others if these moved on). A PLANNED amount above what is left (owner 2026-12-15):
 --   A arrival plan of left + 200            → arrival = left, planned extra 200 «arrival»       (R26-00099)
 --   B arrival plan back to left             → the extra is cleared                              (R26-00099)

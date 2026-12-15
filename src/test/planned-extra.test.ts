@@ -1,6 +1,6 @@
 // A PLANNED amount above the booking (owner 2026-12-15): «حسابه 1000 … ممكن أحط إن العميل هيدفع بعدين 1200 والـ 200
 // يحصل فيها نفس اللي بيحصل للفلوس الزيادة». The extra is said, sent apart from the plan, and becomes his balance only
-// when he pays it (server: 20261215213000_planned_extra).
+// when he pays it (server: 20261215220642_planned_extra).
 import { describe, expect, it } from "vitest";
 import {
   emptyPay,

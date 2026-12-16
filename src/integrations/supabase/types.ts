@@ -3750,6 +3750,8 @@ export type Database = {
         Row: {
           amount: number
           anchor_id: string
+          collection_baseline: Json | null
+          collection_targets: NonNullable<Json>
           created_at: string
           created_by: string | null
           currency: string
@@ -3766,6 +3768,8 @@ export type Database = {
         Insert: {
           amount: number
           anchor_id: string
+          collection_baseline?: Json | null
+          collection_targets?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           currency: string
@@ -3781,6 +3785,8 @@ export type Database = {
         Update: {
           amount?: number
           anchor_id?: string
+          collection_baseline?: Json | null
+          collection_targets?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -9095,6 +9101,7 @@ export type Database = {
         Row: {
           arrival_account_id: string | null
           arrival_amount: number
+          collection_explicit: boolean
           created_at: string
           created_by: string | null
           currency: string
@@ -9117,6 +9124,7 @@ export type Database = {
         Insert: {
           arrival_account_id?: string | null
           arrival_amount?: number
+          collection_explicit?: boolean
           created_at?: string
           created_by?: string | null
           currency: string
@@ -9138,6 +9146,7 @@ export type Database = {
         Update: {
           arrival_account_id?: string | null
           arrival_amount?: number
+          collection_explicit?: boolean
           created_at?: string
           created_by?: string | null
           currency?: string

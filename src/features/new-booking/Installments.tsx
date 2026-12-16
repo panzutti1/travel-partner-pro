@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { formatMoney } from "@/features/operations/model";
 import { REST_WAYS, installmentSums, splitEvenly, type Installment, type PayWay } from "./payment";
+import { CollectionPick } from "./CollectionPick";
+import { collectionAmount, type CollectionOption } from "./collection-targets";
 
 export function OneOrMany({ split, onSplit }: { split: boolean; onSplit: (v: boolean) => void }) {
   return (
@@ -48,6 +50,7 @@ export function InstallmentsEditor({
   start = "",
   allowExtra = false,
   allowLess = false,
+  collectionOptions,
 }: {
   rows: Installment[];
   onRows: (r: Installment[]) => void;
@@ -62,6 +65,7 @@ export function InstallmentsEditor({
   allowExtra?: boolean;
   /** less than `total` is fine: the rest stays owed as the customer's debt, no date (owner 2026-12-16) */
   allowLess?: boolean;
+  collectionOptions?: readonly CollectionOption[] | undefined;
 }) {
   const money = (n: number) => formatMoney(n, currency);
   const sum = installmentSums(rows).total;
@@ -161,6 +165,7 @@ export function InstallmentsEditor({
               >
                 <Trash2 className="size-4" />
               </Button>
+              {r.way === "hotel" && collectionOptions && <CollectionPick options={collectionOptions} targets={r.targets} amount={collectionAmount(r.amount)} onChange={(targets) => set(r.key, { targets })} />}
             </li>
           ))}
         </ol>

@@ -26,6 +26,8 @@ import {
 } from "./payment";
 import { Label } from "./trip-parts";
 import { InstallmentsEditor, OneOrMany } from "./Installments";
+import { collectionOptionsQuery } from "./collection-api";
+import { CollectionPick } from "./CollectionPick";
 
 /** Everything the page needs to check and send the payment. */
 export function usePayment(
@@ -49,6 +51,7 @@ export function usePayment(
   ];
   const parties = [...new Set(lines.map(lineSupplier).filter(Boolean))];
   const terms = useQuery(termsQuery(hotels, parties));
+  const collectors = useQuery(collectionOptionsQuery(null, lines, pax));
   const balance = useQuery({ ...balanceQuery(customerId ?? ""), enabled: Boolean(customerId) });
   const methods = useQuery(methodsQuery);
   const accounts = useQuery(accountsQuery);
@@ -65,13 +68,18 @@ export function usePayment(
   };
   const available = customerId ? (balance.data?.[currency] ?? 0) : 0;
   const rows: LinePay[] = [
-    ...linePays(lines, pax, terms.data),
+    ...linePays(lines, pax, terms.data).map((r) => {
+      const collector = collectors.data?.find((o) => o.key === String(r.key));
+      return collector ? { ...r, collector } : r;
+    }),
     ...(before > 0
       ? [{ key: -1, total: before, currency, terms: null, arrivalOk: false, hotelCap: 0 }]
       : []),
   ];
   return {
     rows,
+    collectionOptions: collectors.data ?? [],
+    collectionError: collectors.isError,
     available,
     fx,
     curs: { transfer: tCur, cash: cCur },
@@ -217,7 +225,7 @@ export function PaymentSection({
 }) {
   const s = state.summary;
   const money = (n: number) => formatMoney(n, currency);
-  const set = (p: Partial<PayState>) => onPay({ ...pay, ...p });
+  const set = (p: Partial<PayState>) => onPay({ ...pay, ...p, collectionScoped: true });
   const ways = restWays(state.rows, currency);
   const pickWay = (w: RestWay) =>
     // on arrival / at the hotel: the date is the trip's first day unless one was picked
@@ -274,10 +282,12 @@ export function PaymentSection({
                 start={start}
                 allowExtra
                 allowLess
+                collectionOptions={state.collectionOptions.filter((o) => o.currency === currency)}
               />
             ) : (
               <>
                 <WayPick ways={ways} value={pay.restWay} onPick={pickWay} optional={before <= 0} />
+                {pay.restWay === "hotel" && <CollectionPick options={state.collectionOptions.filter((o) => o.currency === currency)} targets={pay.laterTargets} amount={s.planRest + s.planExtra} onChange={(laterTargets) => set({ laterTargets })} />}
                 <LaterAmount
                   value={pay.laterAmount ?? ""}
                   onChange={(laterAmount) => set({ laterAmount })}
@@ -317,6 +327,7 @@ export function PaymentSection({
               balanceAllowed={balanceAllowed}
               atSupplier
             />
+            {s.supplier > 0 && <CollectionPick options={state.collectionOptions.filter((o) => o.currency === currency)} targets={pay.supplier.targets} amount={s.supplier} onChange={(targets) => set({ supplier: { ...pay.supplier, targets } })} />}
 
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-lg bg-muted/60 px-3 py-2">
@@ -364,10 +375,12 @@ export function PaymentSection({
                     start={start}
                     allowExtra
                     allowLess
+                    collectionOptions={state.collectionOptions.filter((o) => o.currency === currency)}
                   />
                 ) : (
                   <>
                     <WayPick ways={ways} value={pay.restWay} onPick={pickWay} />
+                    {pay.restWay === "hotel" && <CollectionPick options={state.collectionOptions.filter((o) => o.currency === currency)} targets={pay.laterTargets} amount={s.planRest + s.planExtra} onChange={(laterTargets) => set({ laterTargets })} />}
                     <LaterAmount
                       value={pay.laterAmount ?? ""}
                       onChange={(laterAmount) => set({ laterAmount })}

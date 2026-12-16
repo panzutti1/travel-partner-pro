@@ -13,6 +13,7 @@
 import type { Json } from "@/integrations/supabase/types";
 import type { PaymentTerms, TermsLookup } from "@/features/payments/api";
 import { lineTotal, type Line, type Pax } from "./model";
+import { collectionAmount, fitTargets, targetProblem, type CollectionOption, type CollectionTarget } from "./collection-targets";
 
 export type RestWay = "" | "transfer" | "cash" | "arrival" | "hotel";
 export const REST_WAYS: { key: Exclude<RestWay, "">; label: string; hint: string }[] = [
@@ -30,7 +31,10 @@ export type PayState = {
   transfer: { amount: string; account: string; method: string; ref: string };
   cash: { amount: string; account: string; receiver: string };
   /** paid to the hotel / supplier right now (booking currency) */
-  supplier: { amount: string };
+  supplier: { amount: string; targets?: CollectionTarget[] };
+  /** Explicit service allocation; absent on old drafts until they are reviewed. */
+  collectionScoped?: boolean;
+  laterTargets?: CollectionTarget[];
   /** when the customer pays (nothing now) or pays the rest (part now) */
   dueDate: string;
   /** how the rest is paid (part now) or how he pays later (nothing now; optional) */
@@ -45,7 +49,7 @@ export type PayState = {
 };
 
 export type PayWay = Exclude<RestWay, "">;
-export type Installment = { key: number; date: string; amount: string; way: PayWay };
+export type Installment = { key: number; date: string; amount: string; way: PayWay; targets?: CollectionTarget[] };
 
 export const emptyPay = (): PayState => ({
   now: false,
@@ -71,18 +75,19 @@ export const restorePay = (p: Partial<PayState> | undefined): PayState => {
     cash: { ...e.cash, ...p?.cash },
     supplier: { ...e.supplier, ...p?.supplier },
     dueDate: typeof p?.dueDate === "string" ? p.dueDate : "",
-    restWay: REST_WAYS.some((w) => w.key === p?.restWay) ? (p!.restWay as RestWay) : "",
+    restWay: p?.restWay && REST_WAYS.some((w) => w.key === p.restWay) ? p.restWay : "",
     split: p?.split === true,
     arrivalBox: typeof p?.arrivalBox === "string" ? p.arrivalBox : "",
     laterAmount: typeof p?.laterAmount === "string" ? p.laterAmount : "",
     installments: Array.isArray(p?.installments)
-      ? p!.installments
+      ? p.installments
           .filter((x) => x && REST_WAYS.some((w) => w.key === x.way))
           .map((x, i) => ({
             key: typeof x.key === "number" ? x.key : i + 1,
             date: typeof x.date === "string" ? x.date : "",
             amount: typeof x.amount === "string" ? x.amount : String(x.amount ?? ""),
             way: x.way,
+            ...(Array.isArray(x.targets) ? { targets: x.targets } : {}),
           }))
       : [],
   };
@@ -115,6 +120,7 @@ export function splitEvenly(
     date: addDays(today, Math.round((span * i) / (count - 1))),
     amount: String(i === count - 1 ? r2(total - each * (count - 1)) : each),
     way: prev[i]?.way ?? prev[prev.length - 1]?.way ?? way,
+    ...(prev[i]?.targets ? { targets: prev[i]?.targets } : {}),
   }));
 }
 
@@ -138,11 +144,13 @@ export function trimInstallments(rows: readonly Installment[], owed: number) {
   let way: PayWay | null = null;
   const out = sorted.map((r) => ({ ...r }));
   for (let i = out.length - 1; i >= 0 && rem > 0; i--) {
-    const row = out[i]!;
+    const row = out[i];
+    if (!row) continue;
     const a = num(row.amount) || 0;
     const cut = Math.min(rem, a);
     if (!way) way = row.way;
     row.amount = String(r2(a - cut));
+    if (row.targets) row.targets = fitTargets(row.targets, r2(a - cut));
     rem = r2(rem - cut);
   }
   return { rows: out.filter((r) => (num(r.amount) || 0) > 0), extra, way };
@@ -213,6 +221,7 @@ export type LinePay = {
   arrivalOk: boolean;
   /** most the customer may pay at the hotel (the hotel's %; the server also keeps it ≤ the hotel's due) */
   hotelCap: number;
+  collector?: CollectionOption;
 };
 
 export function linePays(
@@ -305,9 +314,17 @@ export function paySummary(
   // what he paid the supplier now goes on the new services in order, each up to its price; anything above all of
   // them rides on the last one (the server records it there and the extra becomes his balance)
   const paidThere: Record<number, number> = {};
+  const scoped = pay.collectionScoped === true || mine.some((r) => r.collector) || Boolean(pay.laterTargets?.length || pay.supplier.targets?.length || pay.installments.some((r) => r.targets?.length));
   let wantNow = supplier;
   const open = mine.filter((r) => r.key >= 0);
-  for (const r of open) {
+  if (scoped) {
+    for (const t of pay.supplier.targets ?? []) {
+      const key = Number(t.key);
+      if (open.some((r) => r.key === key)) paidThere[key] = collectionAmount(t.amount) || 0;
+    }
+    wantNow = 0;
+  }
+  for (const r of scoped ? [] : open) {
     const p = r2(Math.min(wantNow, Math.max(0, r.total ?? 0)));
     if (p > 0) paidThere[r.key] = p;
     wantNow = r2(wantNow - p);
@@ -316,10 +333,15 @@ export function paySummary(
   if (wantNow > 0 && lastNow) paidThere[lastNow.key] = r2((paidThere[lastNow.key] ?? 0) + wantNow);
   // spread over the lines that allow it, in order (arrival first, then the hotel's share)
   const parts: Record<number, { arrival: number; hotel: number; supplierNow?: number }> = {};
+  const plannedThere: Record<number, number> = {};
+  if (scoped) {
+    const ts = split ? (trim?.rows ?? pay.installments).filter((r) => r.way === "hotel").flatMap((r) => r.targets ?? []) : pay.restWay === "hotel" ? fitTargets(pay.laterTargets, planRest) : [];
+    for (const t of ts) plannedThere[Number(t.key)] = r2((plannedThere[Number(t.key)] ?? 0) + (collectionAmount(t.amount) || 0));
+  }
   for (const r of mine) {
     const room = Math.max(0, (r.total ?? 0) - Math.min(paidThere[r.key] ?? 0, r.total ?? 0));
     const a = r2(Math.min(wantArrival, r.arrivalOk ? room : 0));
-    const h = r2(Math.min(wantHotel, r.hotelCap, room - a));
+    const h = r2(Math.min(scoped ? plannedThere[r.key] ?? 0 : wantHotel, r.hotelCap, room - a));
     if (a > 0 || h > 0) parts[r.key] = { arrival: Math.max(0, a), hotel: Math.max(0, h) };
     wantArrival = r2(wantArrival - Math.max(0, a));
     wantHotel = r2(wantHotel - Math.max(0, h));
@@ -376,6 +398,17 @@ export function payProblem(
   today = "",
 ): string | null {
   const s = paySummary(rows, pay, currency, available, fx);
+  if (pay.collectionScoped || rows.some((r) => r.collector)) {
+    const options = rows.flatMap((r) => r.collector ? [r.collector] : []);
+    const check = (t: CollectionTarget[] | undefined, amount: number) => targetProblem(t, amount, options);
+    const actualError = pay.now ? check(pay.supplier.targets, s.supplier) : null;
+    if (actualError) return actualError;
+    if (s.split) {
+      for (const r of pay.installments) if (r.way === "hotel") { const e = check(r.targets, collectionAmount(r.amount)); if (e) return e; }
+    } else if (pay.restWay === "hotel" && s.planRest + s.planExtra > 0) {
+      const e = check(pay.laterTargets, s.planRest + s.planExtra); if (e) return e;
+    }
+  }
   const boxProblem =
     (s.arrival > 0 || (s.planExtra > 0 && s.planWay === "arrival")) && !pay.arrivalBox
       ? "الدفع: اختار الخزنة اللي العميل هيدفع فيها عند الوصول"
@@ -479,7 +512,17 @@ export function payPayload(
         }
       : {};
   const debt = s.planDebt > 0 ? { debt_planned: s.planDebt } : {};
-  const sched = { ...(split ? { installments } : {}), ...extra, ...debt };
+  const scoped = pay.collectionScoped === true || rows.some((r) => r.collector);
+  const targets = (ts: CollectionTarget[] | undefined) => (ts ?? []).map((t) => ({
+    line_index: rows.findIndex((r) => String(r.key) === t.key), amount: collectionAmount(t.amount), ...(t.supplierId ? { supplier_id: t.supplierId } : {}),
+  }));
+  const explicit = scoped ? {
+    collection_explicit: true,
+    collection_now: pay.now ? targets(pay.supplier.targets) : [],
+    collection_items: s.split ? pay.installments.map((r) => ({ date: r.date, amount: collectionAmount(r.amount), way: r.way, targets: r.way === "hotel" ? targets(r.targets) : [] })) : s.planRest + s.planExtra > 0 ? [{ date: pay.dueDate, amount: s.planRest + s.planExtra, way: pay.restWay, targets: pay.restWay === "hotel" ? targets(pay.laterTargets) : [] }] : [],
+    ...(pay.arrivalBox ? { extra_box: pay.arrivalBox } : {}),
+  } : {};
+  const sched = { ...(split ? { installments } : {}), ...extra, ...debt, ...explicit };
   const way = one ? one.way : pay.restWay;
   if (!pay.now)
     return {

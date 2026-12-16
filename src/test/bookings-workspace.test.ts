@@ -91,7 +91,7 @@ describe("bookings workspace model", () => {
       paid: 0,
       outstanding: 999,
     });
-    expect(moneyOf([a, b, c])).toEqual({ EGP: { due: 1300, paid: 700, left: 600 } });
+    expect(moneyOf([a, b, c])).toEqual({ EGP: { due: 1300, paid: 700, left: 600, extra: 0 } });
     expect(stayOf([a, b, c])).toMatchObject({
       start: "2026-12-10",
       end: "2026-12-14",

@@ -5,7 +5,8 @@
 import type { BoardRow, BookingDetail, DetailEvent } from "@/features/hotel-bookings/api";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { bookingNo } from "@/features/bookings/number";
-import type { SheetRow } from "@/features/hotel-bookings/sheet";
+import { leftWithExtra, type SheetRow } from "@/features/hotel-bookings/sheet";
+import { readPlan } from "@/features/payments/api";
 
 // ---------------------------------------------------------------- status
 export type Tone = "ok" | "wait" | "info" | "bad" | "off";
@@ -120,7 +121,7 @@ export function sortTable(rows: readonly SheetRow[], s: TableSort): SheetRow[] {
       case "due":
         return sum(g, "due");
       case "left":
-        return sum(g, "outstanding");
+        return g.money.reduce((a, m) => a + leftWithExtra(m), 0);
       case "created":
         return g.lead.created_at ?? "";
     }
@@ -169,13 +170,17 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 /** money of the live services per currency (the server's due / paid / outstanding, only added up) */
 export function moneyOf(members: readonly BookingDetail[]) {
   const live = members.filter((m) => m.stage !== "cancelled");
-  const by: Record<string, { due: number; paid: number; left: number }> = {};
+  const by: Record<string, { due: number; paid: number; left: number; extra: number }> = {};
   for (const m of live.length ? live : members) {
-    const t = (by[m.currency] ??= { due: 0, paid: 0, left: 0 });
+    const t = (by[m.currency] ??= { due: 0, paid: 0, left: 0, extra: 0 });
     t.due = r2(t.due + Number(m.due));
     t.paid = r2(t.paid + Number(m.paid));
     t.left = r2(t.left + Number(m.outstanding));
+    // planned above the booking, not paid yet (owner 2026-12-16): «المتبقي» shows it too
+    if (m.stage !== "cancelled")
+      t.extra = r2(t.extra + (readPlan(m.payment_plan)?.extra_left ?? 0));
   }
+  for (const t of Object.values(by)) if (t.left >= -0.005) t.left = r2(t.left + t.extra);
   return by;
 }
 

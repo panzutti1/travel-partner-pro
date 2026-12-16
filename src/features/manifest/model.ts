@@ -58,6 +58,9 @@ export type ManifestRow = {
   outstanding: number;
   at_hotel: number;
   at_hotel_recorded: boolean;
+  /** planned above the booking, not paid yet, and how (transfer | cash | arrival | hotel) — owner 2026-12-16 */
+  extra?: number;
+  extra_way?: string | null;
   /** rooms of the booking / how many got a سكن-لم يسكن-أجّل mark (hotel bookings only) */
   rooms_total?: number | null;
   rooms_marked?: number | null;
@@ -442,9 +445,24 @@ export function roomTypes(r: ManifestRow): string {
 export const allNotes = (r: ManifestRow) =>
   uniq([r.notes, ...guestLines(r).map((g) => g.note)]).join(" · ");
 
-/** Still to be paid at the hotel (not recorded yet). */
+/** The planned extra still expected (none when the customer already paid more than the booking). */
+export const extraLeft = (r: Pick<ManifestRow, "outstanding" | "extra">) =>
+  r.outstanding >= -0.005 ? Math.max(0, r.extra ?? 0) : 0;
+
+/** «المتبقي» on the lists and sheets (owner 2026-12-16): what is owed + the planned extra. */
+export const leftAll = (r: Pick<ManifestRow, "outstanding" | "extra">) =>
+  Math.round((Math.max(0, r.outstanding) + extraLeft(r)) * 100) / 100;
+
+/** Still to be paid at the hotel (not recorded yet), the planned extra there included (owner 2026-12-16: the
+ *  supplier sees the whole amount to collect). */
 export const atHotelLeft = (r: ManifestRow) =>
-  r.at_hotel > 0 && !r.at_hotel_recorded ? Math.min(r.at_hotel, Math.max(0, r.outstanding)) : 0;
+  Math.round(
+    ((r.at_hotel > 0 && !r.at_hotel_recorded
+      ? Math.min(r.at_hotel, Math.max(0, r.outstanding))
+      : 0) +
+      (r.extra_way === "hotel" ? extraLeft(r) : 0)) *
+      100,
+  ) / 100;
 
 const WAY: Record<string, string> = {
   transfer: "تحويل بنكي",
@@ -455,19 +473,30 @@ const WAY: Record<string, string> = {
 
 /** How what is left gets paid: at the hotel, into a named cashbox on arrival, by bank / cash later. */
 export function restWayText(r: ManifestRow): string {
-  if (r.outstanding <= 0) return "خالص";
-  const hotel = atHotelLeft(r);
-  const box = Math.min(cashOnArrival(r), Math.max(0, r.outstanding - hotel));
-  const later = Math.max(0, Math.round((r.outstanding - hotel - box) * 100) / 100);
+  if (leftAll(r) <= 0) return "خالص";
+  const owed = Math.max(0, r.outstanding);
+  const hotelPart = r.at_hotel > 0 && !r.at_hotel_recorded ? Math.min(r.at_hotel, owed) : 0;
+  const box = Math.min(cashOnArrival(r), Math.max(0, owed - hotelPart));
+  const later = Math.max(0, Math.round((owed - hotelPart - box) * 100) / 100);
+  const boxWord = `خزنة ${r.arrival_account ?? "الوصول"}`;
   const parts: [string, number][] = [];
-  if (hotel > 0) parts.push(["في الفندق", hotel]);
-  if (box > 0) parts.push([`خزنة ${r.arrival_account ?? "الوصول"}`, box]);
+  const add = (w: string, v: number) => {
+    if (v <= 0) return;
+    const at = parts.find((p) => p[0] === w);
+    if (at) at[1] = Math.round((at[1] + v) * 100) / 100;
+    else parts.push([w, v]);
+  };
+  add("في الفندق", hotelPart);
+  add(boxWord, box);
   if (later > 0) {
     const w = r.pay_way ?? "";
-    parts.push([
-      w === "arrival" ? `خزنة ${r.arrival_account ?? "الوصول"}` : WAY[w] || "لسه ماتحددش",
-      later,
-    ]);
+    add(w === "arrival" ? boxWord : WAY[w] || "لسه ماتحددش", later);
+  }
+  // the planned extra goes with its own way (owner 2026-12-16)
+  const ex = extraLeft(r);
+  if (ex > 0) {
+    const w = r.extra_way ?? "";
+    add(w === "arrival" ? boxWord : WAY[w] || "لسه ماتحددش", ex);
   }
   return parts.length === 1
     ? parts[0]![0]
@@ -614,7 +643,7 @@ export function internalLines(r: ManifestRow): (string | number)[][] {
       kidsCount(r) || "",
       kidsAges(r),
       money(r.paid, r.currency),
-      money(Math.max(0, r.outstanding), r.currency),
+      money(leftAll(r), r.currency),
       restWayText(r),
       allNotes(r),
     ],

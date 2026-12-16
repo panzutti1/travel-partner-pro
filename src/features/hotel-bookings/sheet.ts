@@ -73,7 +73,18 @@ export function alertsOf(r: BoardRow): Exclude<AlertFilter, "">[] {
 }
 
 // ------------------------------------------------------------------ one row per booking
-export type Money = { currency: string; due: number; paid: number; outstanding: number };
+export type Money = {
+  currency: string;
+  due: number;
+  paid: number;
+  outstanding: number;
+  /** planned above the booking, not paid yet (owner 2026-12-16): «المتبقي» on the lists = outstanding + extra */
+  extra?: number;
+};
+
+/** «المتبقي» as the lists show it: what is owed + the planned extra still expected. */
+export const leftWithExtra = (m: Pick<Money, "outstanding" | "extra">) =>
+  r2(m.outstanding + (m.outstanding >= -0.005 ? (m.extra ?? 0) : 0));
 
 /** One booking = every service booked together (same `group_id`), or a single service. */
 export type SheetRow = {
@@ -115,6 +126,7 @@ export function groupBoard(rows: readonly BoardRow[]): SheetRow[] {
       t.due = r2(t.due + m.due);
       t.paid = r2(t.paid + m.paid);
       t.outstanding = r2(t.outstanding + m.outstanding);
+      if (m.extra && m.stage !== "cancelled") t.extra = r2((t.extra ?? 0) + m.extra);
       money.set(m.currency, t);
     }
     return {
@@ -175,15 +187,16 @@ export const PRIORITY_LABELS: Record<BookingPriority, string> = {
 };
 export const UPCOMING_DAYS = 7;
 
-export const hasOutstanding = (g: SheetRow): boolean =>
-  g.money.some((m) => m.outstanding > 0);
+export const hasOutstanding = (g: SheetRow): boolean => g.money.some((m) => m.outstanding > 0);
 
 /** Earliest forthcoming service date from live services, even in multi-service bookings. */
 export function nextServiceDate(g: SheetRow, today: string): string | null {
-  return g.members
-    .filter((m) => m.stage !== "cancelled" && !!m.start_date && m.start_date >= today)
-    .map((m) => m.start_date!)
-    .sort()[0] ?? null;
+  return (
+    g.members
+      .filter((m) => m.stage !== "cancelled" && !!m.start_date && m.start_date >= today)
+      .map((m) => m.start_date!)
+      .sort()[0] ?? null
+  );
 }
 
 export function isUpcoming(g: SheetRow, today: string, days = UPCOMING_DAYS): boolean {
@@ -195,25 +208,45 @@ export function isUpcoming(g: SheetRow, today: string, days = UPCOMING_DAYS): bo
 }
 
 const latestCreatedAt = (g: SheetRow): string =>
-  g.members.reduce((latest, m) => (m.created_at ?? "") > latest ? (m.created_at ?? "") : latest, "");
+  g.members.reduce(
+    (latest, m) => ((m.created_at ?? "") > latest ? (m.created_at ?? "") : latest),
+    "",
+  );
 
-export function prioritizeRows(rows: readonly SheetRow[], priority: BookingPriority, today: string): SheetRow[] {
+export function prioritizeRows(
+  rows: readonly SheetRow[],
+  priority: BookingPriority,
+  today: string,
+): SheetRow[] {
   const active = rows.filter((g) => inView(g, "open"));
-  const selected = priority === "all" || priority === "newest" ? rows
-    : priority === "unpaid" ? active.filter(hasOutstanding)
-    : active.filter((g) => isUpcoming(g, today) && (priority !== "due_soon" || hasOutstanding(g)));
+  const selected =
+    priority === "all" || priority === "newest"
+      ? rows
+      : priority === "unpaid"
+        ? active.filter(hasOutstanding)
+        : active.filter(
+            (g) => isUpcoming(g, today) && (priority !== "due_soon" || hasOutstanding(g)),
+          );
   if (priority === "newest") {
-    return [...selected].sort((a, b) => latestCreatedAt(b).localeCompare(latestCreatedAt(a)) || a.lead.ref.localeCompare(b.lead.ref));
+    return [...selected].sort(
+      (a, b) =>
+        latestCreatedAt(b).localeCompare(latestCreatedAt(a)) ||
+        a.lead.ref.localeCompare(b.lead.ref),
+    );
   }
   if (priority === "upcoming" || priority === "due_soon") {
-    return [...selected].sort((a, b) =>
-      (nextServiceDate(a, today) ?? "9999").localeCompare(nextServiceDate(b, today) ?? "9999") ||
-      latestCreatedAt(b).localeCompare(latestCreatedAt(a)));
+    return [...selected].sort(
+      (a, b) =>
+        (nextServiceDate(a, today) ?? "9999").localeCompare(nextServiceDate(b, today) ?? "9999") ||
+        latestCreatedAt(b).localeCompare(latestCreatedAt(a)),
+    );
   }
   if (priority === "unpaid") {
-    return [...selected].sort((a, b) =>
-      (nextServiceDate(a, today) ?? "9999").localeCompare(nextServiceDate(b, today) ?? "9999") ||
-      latestCreatedAt(b).localeCompare(latestCreatedAt(a)));
+    return [...selected].sort(
+      (a, b) =>
+        (nextServiceDate(a, today) ?? "9999").localeCompare(nextServiceDate(b, today) ?? "9999") ||
+        latestCreatedAt(b).localeCompare(latestCreatedAt(a)),
+    );
   }
   return sortRows(selected, { key: "start", dir: 1 });
 }
@@ -236,8 +269,9 @@ const sortVal = (g: SheetRow, k: SortKey): string | number => {
       return g.start;
     case "due":
     case "paid":
-    case "outstanding":
       return sum(g, k);
+    case "outstanding":
+      return g.money.reduce((a, m) => a + leftWithExtra(m), 0);
     case "created":
       return g.lead.created_at ?? "";
   }
@@ -263,7 +297,7 @@ export function sheetTotals(rows: readonly SheetRow[]) {
       const t = (by[m.currency] ??= { due: 0, paid: 0, outstanding: 0, n: 0 });
       t.due = r2(t.due + m.due);
       t.paid = r2(t.paid + m.paid);
-      t.outstanding = r2(t.outstanding + m.outstanding);
+      t.outstanding = r2(t.outstanding + leftWithExtra(m));
       t.n += 1;
     }
   return by;
@@ -328,7 +362,7 @@ export function sheetCsv(rows: readonly SheetRow[]): string {
         m.currency,
         m.due,
         m.paid,
-        m.outstanding,
+        leftWithExtra(m),
         PAY_LABEL[groupPay(g)],
         g.members
           .map((x) => x.confirmation_no)

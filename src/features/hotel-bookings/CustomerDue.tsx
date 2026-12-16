@@ -15,13 +15,21 @@ import { todayCairo } from "@/features/finance/model";
 import {
   REST_WAYS,
   installmentsProblem,
+  planOf,
   restWayLabel,
   splitEvenly,
   type Installment,
 } from "@/features/new-booking/payment";
 import { InstallmentsEditor } from "@/features/new-booking/Installments";
 import { shortDay } from "@/features/new-booking/facts";
-import { installmentsQuery, setCustomerDue, setInstallments, type Installments } from "./api";
+import { PlanExtraNote } from "@/features/new-booking/PaymentSection";
+import {
+  installmentsQuery,
+  setCustomerDue,
+  setInstallments,
+  setPlanExtra,
+  type Installments,
+} from "./api";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   paid: { label: "اتدفعت", cls: "bg-good/10 text-good" },
@@ -64,16 +72,36 @@ function Schedule({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
-  const err = installmentsProblem(rows, left, today);
+  // more than what is left (owner 2026-12-16, like «إنشاء حجز»): the latest payments are cut to fit, the cut part is
+  // the planned extra — it becomes the customer's balance once he pays it
+  const err = installmentsProblem(rows, left, today, undefined, true);
+  const plan = planOf(rows, left);
   const save = async () => {
     setBusy(true);
     try {
-      await setInstallments(
-        id,
-        rows.map((r) => ({ date: r.date, amount: Number(r.amount.replace(/,/g, "")), way: r.way })),
-        note,
+      if (plan.rows.length >= 2) {
+        // the server cuts the schedule the same way and keeps the planned extra
+        await setInstallments(
+          id,
+          rows.map((r) => ({
+            date: r.date,
+            amount: Number(r.amount.replace(/,/g, "")),
+            way: r.way,
+          })),
+          note,
+        );
+      } else {
+        // cut down to one payment: one date + the planned extra
+        const one = plan.rows[0] ?? rows[0]!;
+        await setCustomerDue(id, one.date || null, one.way);
+        await setPlanExtra(id, plan.extra, plan.way);
+      }
+      toast.success(
+        "اتحفظ جدول الدفعات" +
+          (plan.extra > 0
+            ? ` — ومتوقع ${formatMoney(plan.extra, currency)} زيادة رصيد للعميل`
+            : ""),
       );
-      toast.success("اتحفظ جدول الدفعات");
       await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
       setEdit(false);
       onDone();
@@ -136,6 +164,12 @@ function Schedule({
             currency={currency}
             today={today}
             start={start}
+            allowExtra
+          />
+          <PlanExtraNote
+            extra={plan.extra}
+            money={(n) => formatMoney(n, currency)}
+            customerName=""
           />
           <Input
             aria-label="سبب التعديل"
@@ -193,6 +227,8 @@ export function CustomerDue({
   const [edit, setEdit] = useState(false);
   const [date, setDate] = useState(due?.date ?? "");
   const [way, setWay] = useState(due?.way ?? "");
+  // «هيدفع كام؟» (owner 2026-12-16): empty = what is left; more = the planned extra (his balance once paid)
+  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const qc = useQueryClient();
@@ -202,11 +238,34 @@ export function CustomerDue({
   const late = sched
     ? sched.late_count > 0
     : Boolean(due?.date && due.date < today && outstanding > 0);
+  const typed = amount.trim() === "" ? null : Number(amount.replace(/,/g, ""));
+  const extra =
+    typed !== null && Number.isFinite(typed) && typed > outstanding
+      ? Math.round((typed - Math.max(0, outstanding)) * 100) / 100
+      : 0;
   const save = async () => {
+    if (typed !== null && (!Number.isFinite(typed) || typed < outstanding - 0.01)) {
+      toast.error(`اكتب الباقي (${formatMoney(outstanding, currency)}) أو أكتر — أو سيبه فاضي`);
+      return;
+    }
+    if (extra > 0 && !way) {
+      toast.error("اختار الزيادة هتتدفع إزاي");
+      return;
+    }
     setBusy(true);
     try {
-      for (const x of ids?.length ? ids : [id]) await setCustomerDue(x, date || null, way);
-      toast.success("اتحفظ ميعاد الدفع");
+      const all = ids?.length ? ids : [id];
+      for (const x of all) await setCustomerDue(x, date || null, way);
+      if (typed !== null) {
+        // the planned extra sits on the last service; the others lose any older one
+        const last = all[all.length - 1];
+        for (const x of all) await setPlanExtra(x, x === last ? extra : 0, x === last ? way : null);
+      }
+      toast.success(
+        "اتحفظ ميعاد الدفع" +
+          (extra > 0 ? ` — ومتوقع ${formatMoney(extra, currency)} زيادة رصيد للعميل` : ""),
+      );
+      setAmount("");
       setEdit(false);
       await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
       onDone();
@@ -306,12 +365,31 @@ export function CustomerDue({
               </option>
             ))}
           </NativeSelect>
+          {outstanding > 0 && (
+            <Input
+              aria-label="هيدفع كام؟"
+              inputMode="decimal"
+              dir="ltr"
+              className="h-9 w-36"
+              placeholder={`هيدفع كام؟ (${outstanding})`}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          )}
           <Button size="sm" className="h-9" disabled={busy} onClick={() => void save()}>
             {sched ? "احفظ دفعة واحدة" : "احفظ"}
           </Button>
           <Button size="sm" variant="ghost" className="h-9" onClick={() => setEdit(false)}>
             إلغاء
           </Button>
+          {outstanding > 0 && (
+            <p className="w-full text-xs text-muted-foreground">
+              فاضي = الباقي. لو كتبت أكتر، الزيادة هتتحط رصيد للعميل لما يدفعها.
+            </p>
+          )}
+          <div className="w-full">
+            <PlanExtraNote extra={extra} money={(n) => formatMoney(n, currency)} customerName="" />
+          </div>
         </div>
       )}
     </div>

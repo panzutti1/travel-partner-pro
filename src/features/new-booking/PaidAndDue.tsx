@@ -24,7 +24,7 @@ import { ReceiptButton } from "@/features/documents/DocumentsBar";
 import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
 import { InstallmentsEditor } from "./Installments";
 import { shortDay } from "./facts";
-import { installmentsProblem, trimInstallments, type Installment } from "./payment";
+import { installmentsProblem, planOf, type Installment } from "./payment";
 import { PlanExtraNote } from "./PaymentSection";
 import { paidHow, paidRows, paidState } from "./paid-list";
 import { memberTitle } from "./FollowServices";
@@ -293,12 +293,4 @@ export function dueProblem(
   return installmentsProblem(rows, owed, today, undefined, true);
 }
 
-/** What is saved: the schedule cut to what is left, and the planned extra above it (owner 2026-12-15). */
-export function planOf(rows: readonly Installment[], owed: number) {
-  if (rows.length === 1) {
-    const a = Number((rows[0]!.amount ?? "").replace(/,/g, ""));
-    const extra = Number.isFinite(a) && a > owed ? Math.round((a - owed) * 100) / 100 : 0;
-    return { rows: [...rows], extra, way: extra > 0 ? rows[0]!.way : null };
-  }
-  return trimInstallments(rows, owed);
-}
+export { planOf } from "./payment";

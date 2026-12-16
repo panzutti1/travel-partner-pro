@@ -9102,6 +9102,7 @@ export type Database = {
           arrival_account_id: string | null
           arrival_amount: number
           collection_explicit: boolean
+          collection_supplier_id: string | null
           created_at: string
           created_by: string | null
           currency: string
@@ -9125,6 +9126,7 @@ export type Database = {
           arrival_account_id?: string | null
           arrival_amount?: number
           collection_explicit?: boolean
+          collection_supplier_id?: string | null
           created_at?: string
           created_by?: string | null
           currency: string
@@ -9147,6 +9149,7 @@ export type Database = {
           arrival_account_id?: string | null
           arrival_amount?: number
           collection_explicit?: boolean
+          collection_supplier_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -14733,6 +14736,19 @@ export type Database = {
         }[]
       }
       booking_cancellation: { Args: { _reservation: string }; Returns: Json }
+      booking_collection_options: {
+        Args: { _lines?: Json; _reservation?: string }
+        Returns: Json
+      }
+      booking_collection_schedule_set: {
+        Args: {
+          _box?: string
+          _items: Json
+          _note?: string
+          _reservation: string
+        }
+        Returns: Json
+      }
       booking_credit_check: {
         Args: { _id: string }
         Returns: {

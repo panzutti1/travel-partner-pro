@@ -1,6 +1,6 @@
-// Smoke test: «تحليل الربح» (redesign 2026-12-16) renders net profit, the three top-5 cards and the details drawer from ledger-shaped data (queries mocked, no network).
+// Smoke test: «تحليل الربح» renders every section from ledger-shaped data (queries mocked, no network).
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -47,7 +47,7 @@ vi.mock("@/features/ledger/api", () => ({
     queryOptions({
       queryKey: ["m", from],
       queryFn: async () =>
-        from >= "2026-11"
+        from >= "2026"
           ? [
               { account_id: "rev", month: "2026-12-01", amount: -1500 },
               { account_id: "oth", month: "2026-12-01", amount: -50 },
@@ -73,7 +73,7 @@ vi.mock("@/features/company-position/profit-api", () => ({
           line_id: line,
           amount,
         });
-        const now = from >= "2026-11";
+        const now = from >= "2026";
         return {
           lines: now
             ? [
@@ -165,37 +165,17 @@ describe("ProfitDashboard", () => {
         <ProfitDashboard can />
       </QueryClientProvider>,
     );
-    // net = the income statement: 1550 − 1300 − 120
-    expect(await screen.findByText("EGP 130.00")).toBeTruthy();
-    expect(screen.getByText("المقارنة غير متاحة")).toBeTruthy();
-    expect(screen.getByText(/أبرز نتيجة/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "آخر 30 يوم" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    // removed filters
-    expect(screen.queryByRole("button", { name: "هذا الشهر" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "هذه السنة" })).toBeNull();
-    for (const t of ["أرباح العملاء", "أرباح الموردين", "أرباح الخدمات"])
-      expect(screen.getByRole("heading", { name: t })).toBeTruthy();
-    // profit only: no revenue / cost figures
-    expect(screen.queryByText(/الإيرادات/)).toBeNull();
-    expect(screen.queryByText(/التكلفة/)).toBeNull();
-    const customers = screen.getByRole("region", { name: "أرباح العملاء" });
-    expect(within(customers).getByText("شركة النيل")).toBeTruthy();
-    expect(within(customers).getByText("EGP 400.00")).toBeTruthy();
-    expect(within(customers).getByText("EGP -200.00").className).toContain("red");
-
-    fireEvent.click(within(customers).getByRole("button", { name: /عرض التفاصيل الكاملة/ }));
-    expect(await screen.findByText("تفاصيل أرباح العملاء")).toBeTruthy();
-    expect(screen.getByText(/عرض 1 – 2 من 2 عميل/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("بحث بالاسم"), { target: { value: "احمد" } });
-    expect(screen.getByText(/عرض 1 – 1 من 1 عميل/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("بحث بالاسم"), { target: { value: "zzz" } });
-    expect(screen.getByText("لا توجد نتائج")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "مسح البحث" }));
-    fireEvent.click(screen.getByRole("tab", { name: "الخدمات" }));
-    expect(screen.getByText("تفاصيل أرباح الخدمات")).toBeTruthy();
-    expect(screen.getByText(/من 2 خدمة/)).toBeTruthy();
+    expect(await screen.findByText("الملخص التنفيذي للربح")).toBeTruthy();
+    expect(screen.getByText("تحليل الربح حسب الخدمات")).toBeTruthy();
+    expect(screen.getByText("تحليل الربح حسب العملاء")).toBeTruthy();
+    expect(screen.getByText("تحليل الربح حسب الموردين")).toBeTruthy();
+    expect(screen.getByText("التحليل الزمني للربح")).toBeTruthy();
+    expect(screen.getByText("أهم الاستنتاجات والتنبيهات")).toBeTruthy();
+    expect(screen.getByText("توصيات لتحسين الربحية")).toBeTruthy();
+    // totals = the income statement: net 1550 − 1300 − 120
+    expect(screen.getAllByText("EGP 130.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/عميل يحقق خسارة: أحمد علي/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/غير متاح/).length).toBeGreaterThan(0);
   });
   it("asks for the permission", () => {
     render(

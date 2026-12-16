@@ -592,6 +592,11 @@ export async function setPlanExtra(id: string, amount: number, way: string | nul
   });
   if (r.error) fail(r.error, "تعذر حفظ الزيادة المتوقعة.");
 }
+/** The part of what is left with no date: the customer's debt (owner 2026-12-16; on the booking's group). */
+export async function setPlanDebt(id: string, amount: number) {
+  const r = await rpcAny("booking_plan_debt_set", { _reservation: id, _amount: amount });
+  if (r.error) fail(r.error, "تعذر حفظ المديونية.");
+}
 /** «على كذا دفعة»: the customer's instalments (public.booking_installments; null = one date). */
 export type InstallmentRow = {
   id: string;

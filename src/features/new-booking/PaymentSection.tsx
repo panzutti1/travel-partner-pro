@@ -273,6 +273,7 @@ export function PaymentSection({
                 today={today}
                 start={start}
                 allowExtra
+                allowLess
               />
             ) : (
               <>
@@ -299,6 +300,7 @@ export function PaymentSection({
               />
             )}
             <PlanExtraNote extra={s.planExtra} money={money} customerName={customerName} />
+            <PlanDebtNote debt={s.planDebt} money={money} customerName={customerName} />
             <p className="text-xs text-muted-foreground">
               الحجز هيتبعت للفندق / المورد على طول، والمواعيد دي بتظهر في ملف الحجز والتحصيل.
             </p>
@@ -361,6 +363,7 @@ export function PaymentSection({
                     today={today}
                     start={start}
                     allowExtra
+                    allowLess
                   />
                 ) : (
                   <>
@@ -395,6 +398,7 @@ export function PaymentSection({
                   />
                 )}
                 <PlanExtraNote extra={s.planExtra} money={money} customerName={customerName} />
+                <PlanDebtNote debt={s.planDebt} money={money} customerName={customerName} />
               </div>
             )}
           </>
@@ -429,9 +433,35 @@ export function LaterAmount({
         onChange={(e) => onChange(e.target.value)}
       />
       <p className="text-xs text-muted-foreground">
-        فاضي = الباقي ({money(rest)}). لو كتبت أكتر، الزيادة هتتحط رصيد للعميل لما يدفعها.
+        فاضي = الباقي ({money(rest)}). لو كتبت أكتر، الزيادة هتتحط رصيد للعميل لما يدفعها. لو كتبت
+        أقل، الفرق بيفضل مديونية على العميل من غير ميعاد.
       </p>
     </div>
+  );
+}
+
+/** Planned below what is left (owner 2026-12-16): the rest stays owed as the customer's debt, with no date. */
+export function PlanDebtNote({
+  debt,
+  money,
+  customerName,
+}: {
+  debt: number;
+  money: (n: number) => string;
+  customerName: string;
+}) {
+  if (!(debt > 0)) return null;
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/5 p-3 text-sm"
+    >
+      <CalendarClock className="mt-0.5 size-4 shrink-0 text-warn" />
+      <span>
+        <b className="tabular-nums">{money(debt)}</b> هتتسجل مديونية على {customerName || "العميل"}{" "}
+        من غير ميعاد (الحجز بسعره، والمورد بتكلفته).
+      </span>
+    </p>
   );
 }
 

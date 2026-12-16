@@ -10,6 +10,7 @@ import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
 import { hbKeys, type BookingDetail } from "@/features/hotel-bookings/api";
+import { readPlan } from "@/features/payments/api";
 import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
 import { useAuth } from "@/lib/auth";
 import { groupPay } from "./api";
@@ -89,6 +90,7 @@ export function FollowPay({
           anchor={anchor.reservation_id}
           ids={ids}
           owed={owed}
+          debt={Math.max(0, ...live.map((m) => readPlan(m.payment_plan)?.debt_left ?? 0))}
           currency={currency}
           due={
             live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??

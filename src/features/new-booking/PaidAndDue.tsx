@@ -16,6 +16,7 @@ import {
   installmentsQuery,
   setCustomerDue,
   setInstallments,
+  setPlanDebt,
   setPlanExtra,
   type BookingDetail,
 } from "@/features/hotel-bookings/api";
@@ -25,7 +26,7 @@ import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDi
 import { InstallmentsEditor } from "./Installments";
 import { shortDay } from "./facts";
 import { installmentsProblem, planOf, type Installment } from "./payment";
-import { PlanExtraNote } from "./PaymentSection";
+import { PlanDebtNote, PlanExtraNote } from "./PaymentSection";
 import { paidHow, paidRows, paidState } from "./paid-list";
 import { memberTitle } from "./FollowServices";
 
@@ -109,11 +110,14 @@ export function DueRows({
   currency,
   due,
   start,
+  debt = 0,
 }: {
   anchor: string;
   /** the booking's services that still owe something (they all get the date) */
   ids: readonly string[];
   owed: number;
+  /** the part of what is left with no date: the customer's debt (owner 2026-12-16) */
+  debt?: number;
   currency: string;
   due: { date: string | null; way: string } | null | undefined;
   start?: string | undefined;
@@ -134,7 +138,7 @@ export function DueRows({
         {
           key: 1,
           date: due?.date ?? "",
-          amount: String(owed),
+          amount: String(Math.round((owed - Math.min(debt, owed)) * 100) / 100),
           way: (due?.way || "transfer") as Installment["way"],
         },
       ];
@@ -143,7 +147,10 @@ export function DueRows({
       key={JSON.stringify([initial, owed])}
       anchor={anchor}
       ids={ids}
-      owed={sched && open.length ? sched.left : owed}
+      // a schedule covers what is left minus the debt with no date: the form works on the whole
+      owed={
+        sched && open.length ? Math.round((sched.left + Math.min(debt, owed)) * 100) / 100 : owed
+      }
       currency={currency}
       start={start}
       initial={initial}
@@ -183,6 +190,8 @@ function DueForm({
     }
     setBusy(true);
     try {
+      // the part with no date first: the schedule below covers only the rest (owner 2026-12-16)
+      await setPlanDebt(anchor, plan.debt);
       if (plan.rows.length >= 2) {
         // the server cuts the schedule the same way and keeps the planned extra
         await setInstallments(
@@ -207,7 +216,8 @@ function DueForm({
         (plan.rows.length >= 2 ? `اتحفظت ${plan.rows.length} دفعات` : "اتحفظ ميعاد الدفع") +
           (plan.extra > 0
             ? ` — ومتوقع ${formatMoney(plan.extra, currency)} زيادة رصيد للعميل`
-            : ""),
+            : "") +
+          (plan.debt > 0 ? ` — و${formatMoney(plan.debt, currency)} مديونية على العميل` : ""),
       );
       setNote("");
       await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
@@ -250,8 +260,10 @@ function DueForm({
         today={today}
         start={start}
         allowExtra
+        allowLess
       />
       <PlanExtraNote extra={plan.extra} money={(n) => formatMoney(n, currency)} customerName="" />
+      <PlanDebtNote debt={plan.debt} money={(n) => formatMoney(n, currency)} customerName="" />
       {dirty && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -286,11 +298,12 @@ export function dueProblem(
     if (!d) return "حدد العميل هيدفع إمتى";
     if (d < today) return "الميعاد ده فات — اختار النهارده أو بعده";
     const a = Number((rows[0]!.amount ?? "").replace(/,/g, ""));
-    if (rows[0]!.amount.trim() !== "" && (!Number.isFinite(a) || a < owed - 0.01))
-      return `الدفعة الواحدة = الباقي كله (${owed}) أو أكتر`;
+    // less is fine (owner 2026-12-16): the rest stays the customer's debt
+    if (rows[0]!.amount.trim() !== "" && (!Number.isFinite(a) || a < 0))
+      return "اكتب المبلغ رقم موجب";
     return null;
   }
-  return installmentsProblem(rows, owed, today, undefined, true);
+  return installmentsProblem(rows, owed, today, undefined, true, true);
 }
 
 export { planOf } from "./payment";

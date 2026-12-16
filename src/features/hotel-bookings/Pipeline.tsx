@@ -858,6 +858,7 @@ function BookingBody({
           id={b.reservation_id}
           due={b.customer_due}
           outstanding={b.outstanding}
+          debt={readPlan(b.payment_plan)?.debt_left ?? 0}
           currency={b.currency}
           canEdit={canPay}
           onDone={refresh}
@@ -1650,8 +1651,8 @@ function BookingBody({
                       </dd>
                       {ourShare(b).atSupplier > 0 && (
                         <dd className="text-xs text-muted-foreground">
-                          + {formatMoney(ourShare(b).atSupplier, b.currency)} عند المورد (بيحصّلها هو
-                          من العميل)
+                          + {formatMoney(ourShare(b).atSupplier, b.currency)} عند المورد (بيحصّلها
+                          هو من العميل)
                         </dd>
                       )}
                     </div>
@@ -1898,7 +1899,9 @@ function StageActions({
             reasonLabel="ملاحظة (اختياري)"
             onSubmit={async (note) => {
               const r = await creditApprove(b.reservation_id, note);
-              toast.success(r.auto_sent ? `تمت الموافقة وأُرسل الحجز ${w.toParty}` : "تمت الموافقة");
+              toast.success(
+                r.auto_sent ? `تمت الموافقة وأُرسل الحجز ${w.toParty}` : "تمت الموافقة",
+              );
               onDone();
             }}
             onClose={() => setApproveOpen(false)}
@@ -3461,8 +3464,8 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
         }}
       >
         <p className="text-sm text-muted-foreground">
-          تم تقليل الغرف بعد الدفع. سجّل تحويل الزيادة للعميل؛ بعد التسجيل يُغلق الحجز وينتقل إلى «حجز
-          مكتمل».
+          تم تقليل الغرف بعد الدفع. سجّل تحويل الزيادة للعميل؛ بعد التسجيل يُغلق الحجز وينتقل إلى
+          «حجز مكتمل».
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <SelectField

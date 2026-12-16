@@ -156,6 +156,8 @@ export function installmentsProblem(
   today: string,
   ways: readonly PayWay[] = ["transfer", "cash", "arrival", "hotel"],
   allowExtra = false,
+  /** less than what is left (owner 2026-12-16): the rest is the customer's debt, no date */
+  allowLess = false,
 ): string | null {
   if (rows.length < 2) return "الدفعات: لازم دفعتين أو أكتر (أو اختار دفعة واحدة)";
   if (rows.length > 24) return "الدفعات: أكتر حاجة 24 دفعة";
@@ -169,6 +171,7 @@ export function installmentsProblem(
   const sum = installmentSums(rows).total;
   // more than what is left (owner 2026-12-15): the extra is planned as the customer's balance
   if (allowExtra && sum > total) return null;
+  if (allowLess && sum < total) return null;
   if (Math.abs(sum - total) > 0.01)
     return sum < total
       ? `الدفعات: فاضل ${r2(total - sum)} مش متقسم`
@@ -286,8 +289,19 @@ export function paySummary(
       ? r2(later - rest)
       : 0;
   const planWay: PayWay | "" = trim ? (trim.way ?? "") : planExtra > 0 ? pay.restWay : "";
-  let wantArrival = split ? sums.arrival : pay.restWay === "arrival" ? rest : 0;
-  let wantHotel = split ? sums.hotel : pay.restWay === "hotel" ? rest : 0;
+  // less than the rest (owner 2026-12-16): the part not planned is the customer's debt, with no date and no way
+  const planDebt =
+    rest <= 0
+      ? 0
+      : split
+        ? r2(Math.max(0, rest - sums.total))
+        : Number.isFinite(later) && later >= 0 && later < rest
+          ? r2(rest - later)
+          : 0;
+  /** what the date / way / schedule covers */
+  const planRest = r2(rest - planDebt);
+  let wantArrival = split ? sums.arrival : pay.restWay === "arrival" ? planRest : 0;
+  let wantHotel = split ? sums.hotel : pay.restWay === "hotel" ? planRest : 0;
   // what he paid the supplier now goes on the new services in order, each up to its price; anything above all of
   // them rides on the last one (the server records it there and the extra becomes his balance)
   const paidThere: Record<number, number> = {};
@@ -330,6 +344,10 @@ export function paySummary(
     /** planned above the booking (paid later): it becomes his balance once he pays it */
     planExtra,
     planWay,
+    /** planned below the rest: stays owed as the customer's debt, no date (owner 2026-12-16) */
+    planDebt,
+    /** the part of the rest the date / way / schedule covers */
+    planRest,
     /** the schedule as it is saved (cut to the rest when it adds up to more) */
     planRows: trim ? trim.rows : pay.installments,
     /** still owed after what is paid now */
@@ -337,7 +355,7 @@ export function paySummary(
     arrival,
     hotel,
     /** owed to us later (by transfer / cash, or what arrival / the hotel can't take) */
-    later: r2(rest - arrival - hotel),
+    later: r2(planRest - arrival - hotel),
     parts,
     other,
     /** «على كذا دفعة» in force (one currency only) */
@@ -345,7 +363,7 @@ export function paySummary(
     /** instalments on arrival / at the hotel that no line can take */
     overflow: split ? r2(sums.arrival - arrival + (sums.hotel - hotel)) : 0,
     /** a date is needed: something is still owed */
-    needsDate: rest > 0 || other,
+    needsDate: planRest > 0 || other,
   };
 }
 
@@ -375,18 +393,18 @@ export function payProblem(
       today,
       restWays(rows, currency).map((w) => w.key),
       true,
+      true,
     );
     if (err) return err;
     if (s.overflow > 0.01) return "الدفعات: عند الوصول / في الفندق أكبر من المسموح للخدمات دي";
     return null;
   };
-  // «هيدفع كام؟» (owner 2026-12-15): empty = the rest, more = the planned extra, never less than the rest
+  // «هيدفع كام؟» (owner 2026-12-15): empty = the rest, more = the planned extra; less (owner 2026-12-16) = the rest
+  // of it is the customer's debt
   const laterProblem = () => {
     if (s.split || s.rest <= 0 || (pay.laterAmount ?? "").trim() === "") return null;
     const v = num(pay.laterAmount);
     if (Number.isNaN(v) || v < 0) return "الدفع: اكتب المبلغ اللي هيدفعه بعدين رقم موجب";
-    if (v < s.rest - 0.01)
-      return `الدفع: المبلغ أقل من الباقي (${s.rest}) — سيبه فاضي أو اكتب الباقي أو أكتر`;
     if (s.planExtra > 0 && !s.planWay) return "الدفع: اختار الزيادة هتتدفع إزاي";
     return null;
   };
@@ -395,6 +413,7 @@ export function payProblem(
   if (lp) return lp;
   if (!pay.now) {
     if (s.split && s.rest > 0) return splitProblem();
+    if (s.planRest <= 0) return null;
     if (pay.restWay && !restWays(rows, currency).some((w) => w.key === pay.restWay))
       return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
     return dateProblem("العميل هيدفع إمتى");
@@ -417,8 +436,8 @@ export function payProblem(
   if (!(fx.transfer > 0) || !(fx.cash > 0)) return "الدفع: مفيش سعر صرف للعملة دي — اسأل الحسابات";
   // more than the booking is fine (owner 2026-12-08): the extra goes to the customer's balance
   if (s.split && s.rest > 0) return splitProblem();
-  if (s.rest > 0 && !pay.restWay) return "الدفع: اختار الباقي هيتدفع إزاي";
-  if (s.rest > 0 && !restWays(rows, currency).some((w) => w.key === pay.restWay))
+  if (s.planRest > 0 && !pay.restWay) return "الدفع: اختار الباقي هيتدفع إزاي";
+  if (s.planRest > 0 && !restWays(rows, currency).some((w) => w.key === pay.restWay))
     return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
   return dateProblem("تاريخ دفع الباقي");
 }
@@ -459,12 +478,18 @@ export function payPayload(
           ...(s.planWay === "arrival" && pay.arrivalBox ? { extra_box: pay.arrivalBox } : {}),
         }
       : {};
-  const sched = { ...(split ? { installments } : {}), ...extra };
+  const debt = s.planDebt > 0 ? { debt_planned: s.planDebt } : {};
+  const sched = { ...(split ? { installments } : {}), ...extra, ...debt };
   const way = one ? one.way : pay.restWay;
   if (!pay.now)
     return {
       lines,
-      group: { payments: [], due_date: due, rest_way: split ? "" : way, ...sched },
+      group: {
+        payments: [],
+        due_date: due,
+        rest_way: split || s.planRest <= 0 ? "" : way,
+        ...sched,
+      },
     };
   const payments: Json[] = [];
   if (num(pay.transfer.amount) > 0)
@@ -487,7 +512,7 @@ export function payPayload(
       ...(num(pay.balance) > 0 ? { use_balance: { [currency]: num(pay.balance) } } : {}),
       payments,
       due_date: due,
-      rest_way: s.rest > 0 && !split ? way : "",
+      rest_way: s.planRest > 0 && !split ? way : "",
       ...sched,
     },
   };
@@ -529,9 +554,13 @@ export function overpaid(paid: number, owed: number) {
 /** What is saved: the schedule cut to what is left, and the planned extra above it (owner 2026-12-15). */
 export function planOf(rows: readonly Installment[], owed: number) {
   if (rows.length === 1) {
+    const typed = (rows[0]!.amount ?? "").trim() !== "";
     const a = Number((rows[0]!.amount ?? "").replace(/,/g, ""));
-    const extra = Number.isFinite(a) && a > owed ? Math.round((a - owed) * 100) / 100 : 0;
-    return { rows: [...rows], extra, way: extra > 0 ? rows[0]!.way : null };
+    const extra = typed && Number.isFinite(a) && a > owed ? r2(a - owed) : 0;
+    // less than what is left (owner 2026-12-16): the rest is the customer's debt, no date
+    const debt = typed && Number.isFinite(a) && a >= 0 && a < owed ? r2(owed - a) : 0;
+    return { rows: [...rows], extra, way: extra > 0 ? rows[0]!.way : null, debt };
   }
-  return trimInstallments(rows, owed);
+  const t = trimInstallments(rows, owed);
+  return { ...t, debt: r2(Math.max(0, owed - installmentSums(rows).total)) };
 }

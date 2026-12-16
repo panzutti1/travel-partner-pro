@@ -1,25 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
-  bigMoves,
-  bucketOf,
-  bucketsBetween,
   buildBooks,
   categoryOf,
-  executiveInsight,
   groupFacts,
-  insights,
-  lossBookings,
+  netInsight,
+  normalizeName,
+  pageList,
   previousPeriod,
   quickOf,
   quickRange,
-  recommendations,
-  timeline,
   NONE,
   type LineMeta,
   type PartyTag,
   type PlRawLine,
   type ResMeta,
-  type Story,
 } from "@/features/company-position/profit";
 
 const money = (v: number) => `EGP ${v}`;
@@ -121,49 +115,28 @@ const res = new Map<string, ResMeta>([
 ]);
 
 describe("profit analysis — dates", () => {
-  it("quick ranges end today", () => {
+  it("only today / yesterday / last 7 / last 30", () => {
     const t = "2026-12-15";
+    expect(quickRange("today", t)).toEqual({ from: t, to: t });
     expect(quickRange("yesterday", t)).toEqual({ from: "2026-12-14", to: "2026-12-14" });
     expect(quickRange("last7", t)).toEqual({ from: "2026-12-09", to: t });
     expect(quickRange("last30", t)).toEqual({ from: "2026-11-16", to: t });
-    expect(quickRange("lastMonth", t)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
-    expect(quickRange("quarter", t)).toEqual({ from: "2026-10-01", to: t });
-    expect(quickOf("2026-12-01", t, t)).toBe("month");
-    expect(quickOf("2026-12-02", t, t)).toBeNull();
+    expect(quickOf("2026-11-16", t, t)).toBe("last30");
+    expect(quickOf("2026-12-01", t, t)).toBeNull(); // custom range
   });
-  it("previous equivalent period", () => {
-    expect(previousPeriod("month", "2026-12-01", "2026-12-15")).toEqual({
-      from: "2026-11-01",
+  it("previous equivalent period = same number of days right before", () => {
+    expect(previousPeriod("2026-11-16", "2026-12-15")).toEqual({
+      from: "2026-10-17",
       to: "2026-11-15",
     });
-    expect(previousPeriod("lastMonth", "2026-11-01", "2026-11-30")).toEqual({
-      from: "2026-10-01",
-      to: "2026-10-31",
-    });
-    expect(previousPeriod("last7", "2026-12-09", "2026-12-15")).toEqual({
+    expect(previousPeriod("2026-12-09", "2026-12-15")).toEqual({
       from: "2026-12-02",
       to: "2026-12-08",
     });
-    expect(previousPeriod(null, "2026-12-15", "2026-12-15")).toEqual({
+    expect(previousPeriod("2026-12-15", "2026-12-15")).toEqual({
       from: "2026-12-14",
       to: "2026-12-14",
     });
-  });
-  it("buckets (weeks start on Saturday)", () => {
-    expect(bucketOf("2026-12-15", "week")).toBe("2026-12-12"); // Tuesday → Saturday 12th
-    expect(bucketOf("2026-12-12", "week")).toBe("2026-12-12");
-    expect(bucketOf("2026-11-30", "quarter")).toBe("2026-Q4");
-    expect(bucketsBetween("2026-12-01", "2026-12-15", "week")).toEqual([
-      "2026-11-28",
-      "2026-12-05",
-      "2026-12-12",
-    ]);
-    expect(bucketsBetween("2026-11-30", "2027-02-01", "month")).toEqual([
-      "2026-11",
-      "2026-12",
-      "2027-01",
-      "2027-02",
-    ]);
   });
 });
 
@@ -213,61 +186,36 @@ describe("profit analysis — books", () => {
     );
     expect(s.find((g) => g.key === NONE)!.revenue).toBe(100);
     expect(s.find((g) => g.key === "S1")!.cost).toBe(1000);
-    expect(lossBookings(b.facts).map((x) => [x.ref, x.gross])).toEqual([["R26-2", -200]]);
-  });
-  it("timeline by day + net", () => {
-    const pts = timeline(lines, "2026-12-05", "2026-12-09", "day");
-    expect(pts.map((p) => p.net)).toEqual([130, 0, 200, -200, 100]);
-    const only = timeline(lines, "2026-12-05", "2026-12-09", "day", new Set(["L1"]));
-    expect(only[0]).toMatchObject({ revenue: 1000, cost: 800, expenses: 0 });
-    expect(bigMoves(pts, money)[0]).toMatchObject({ label: "8/12", delta: -400 });
   });
 });
 
-describe("profit analysis — story", () => {
-  const now = { revenue: 1180, cost: 900, gross: 280, expenses: 176, net: 104 };
-  const prev = { revenue: 1000, cost: 700, gross: 300, expenses: 200, net: 100 };
-  it("executive sentence from the figures", () => {
-    expect(executiveInsight(now, prev, money)).toBe(
-      "ارتفع إجمالي الإيرادات بنسبة 18%، لكن صافي الربح ارتفع بنسبة 4% فقط نتيجة زيادة تكلفة الموردين (من 70% إلى 76.3% من الإيرادات). صافي الربح EGP 104 بهامش 8.8%.",
-    );
-    expect(executiveInsight(now, null, money)).toContain("لا توجد قيود في الفترة السابقة");
+describe("profit analysis — insight and drawer helpers", () => {
+  const b = buildBooks(lines, tags, meta, res);
+  const services = groupFacts(
+    b.facts,
+    (f) => f.category,
+    (k) => k,
+  );
+  it("insight without a previous period names the biggest service", () => {
+    const t = netInsight(180, null, services, null, money);
+    expect(t).toContain("صافي ربح EGP 180");
+    expect(t).toContain("أكبر مساهمة من trips (66.7% من مجمل الربح)");
+    expect(t).toContain("لا توجد قيود في الفترة السابقة");
   });
-  it("alerts and recommendations come from the groups", () => {
-    const b = buildBooks(lines, tags, meta, res);
-    const s: Story = {
-      now: { revenue: 1650, cost: 1300, gross: 350, expenses: 400, net: -50 },
-      prev: { revenue: 1000, cost: 600, gross: 400, expenses: 300, net: 100 },
-      services: groupFacts(
-        b.facts,
-        (f) => f.category,
-        (k) => k,
-      ),
-      customers: groupFacts(
-        b.facts,
-        (f) => f.customer_id,
-        (k) => k,
-      ),
-      suppliers: groupFacts(
-        b.facts,
-        (f) => f.supplier_id,
-        (k) => k,
-      ),
-      prevServices: null,
-      losses: lossBookings(b.facts),
-      points: timeline(lines, "2026-12-05", "2026-12-09", "day"),
-      gran: "day",
-      topExpense: { name: "مرتبات", amount: 300 },
-    };
-    const it = insights(s, money);
-    const titles = it.map((x) => x.title);
-    expect(titles[0]).toBe("الإيرادات ترتفع والربح ينخفض");
-    expect(titles).toContain("الفترة خاسرة");
-    expect(titles).toContain("عميل يحقق خسارة: C2");
-    expect(titles).toContain("ارتفاع تكلفة الموردين مقارنة بالإيرادات");
-    expect(it.at(-1)?.level).toBe("info");
-    const r = recommendations(s, money);
-    expect(r.some((x) => x.startsWith("مراجعة 1 حجز تحقق خسائر"))).toBe(true);
-    expect(r.some((x) => x.startsWith("تحسين توزيع المصروفات التشغيلية"))).toBe(true);
+  it("insight with a previous period gives the % and the driver", () => {
+    const prev = services.map((g) => (g.key === "trips" ? { ...g, gross: 0 } : g));
+    const t = netInsight(150, 100, services, prev, money);
+    expect(t).toBe("ارتفع صافي الربح بنسبة 50% مقارنة بالفترة السابقة، مدفوعًا بنمو أرباح trips.");
+    expect(netInsight(50, 100, services, services, money)).toContain("انخفض صافي الربح بنسبة 50%");
+  });
+  it("no activity", () => {
+    expect(netInsight(0, null, [], null, money)).toBe("لا توجد أرباح مسجلة في هذه الفترة.");
+  });
+  it("Arabic-tolerant search and page numbers", () => {
+    expect(normalizeName("  أحمد   إبراهيم ")).toBe(normalizeName("احمد ابراهيم"));
+    expect(normalizeName("مكة")).toBe(normalizeName("مكه"));
+    expect(pageList(1, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(pageList(5, 10)).toEqual([1, null, 4, 5, 6, null, 10]);
+    expect(pageList(1, 10)).toEqual([1, 2, null, 10]);
   });
 });

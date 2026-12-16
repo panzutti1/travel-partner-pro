@@ -86,6 +86,7 @@ export const EVENT_TEXT: Record<string, string> = {
   guest_names_saved: "حفظ أسماء المستلمين",
   rooming_list_imported: "رفع شيت المستلمين",
   supplier_due_set: "تعديل ميعاد الدفع للمورد",
+  supplier_changed: "اتغيّر مورد الخدمة",
   payment_allocated: "تسجيل دفعة",
   balance_used: "اتخصم من رصيد العميل",
   supplier_collect_set: "اتعدّل مبلغ التحصيل عند المورد",

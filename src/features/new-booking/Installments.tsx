@@ -47,6 +47,7 @@ export function InstallmentsEditor({
   today,
   start = "",
   allowExtra = false,
+  allowLess = false,
 }: {
   rows: Installment[];
   onRows: (r: Installment[]) => void;
@@ -59,6 +60,8 @@ export function InstallmentsEditor({
   start?: string | undefined;
   /** more than `total` is fine: the extra is planned as the customer's balance (owner 2026-12-15) */
   allowExtra?: boolean;
+  /** less than `total` is fine: the rest stays owed as the customer's debt, no date (owner 2026-12-16) */
+  allowLess?: boolean;
 }) {
   const money = (n: number) => formatMoney(n, currency);
   const sum = installmentSums(rows).total;
@@ -169,11 +172,16 @@ export function InstallmentsEditor({
         <span
           className={cn(
             "ms-auto text-xs tabular-nums",
-            Math.abs(diff) <= 0.01 || (allowExtra && diff < 0) ? "text-good" : "text-warn",
+            Math.abs(diff) <= 0.01 || (allowExtra && diff < 0) || (allowLess && diff > 0)
+              ? "text-good"
+              : "text-warn",
           )}
         >
           المجموع {money(sum)} من {money(total)}
-          {diff > 0.01 && ` — فاضل ${money(diff)}`}
+          {diff > 0.01 &&
+            (allowLess
+              ? ` — ${money(diff)} هتتسجل مديونية على العميل من غير ميعاد`
+              : ` — فاضل ${money(diff)}`)}
           {diff < -0.01 &&
             (allowExtra
               ? ` — ${money(-diff)} زيادة هتتحط رصيد للعميل لما يدفعها`

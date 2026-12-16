@@ -87,10 +87,10 @@ describe("«اللي لسه»", () => {
     expect(dueProblem([row(1, "2026-12-04", "16000")], 16000, today)).toMatch(/فات/);
     expect(dueProblem([row(1, "2026-12-10", "16000")], 16000, today)).toBeNull();
   });
-  it("several payments add up to what is left", () => {
+  it("several payments: less than what is left is fine, the rest is debt (owner 2026-12-16)", () => {
     expect(
       dueProblem([row(1, "2026-12-10", "6000"), row(2, "2026-12-16", "5000")], 16000, today),
-    ).toMatch(/فاضل/);
+    ).toBeNull();
     expect(
       dueProblem([row(1, "2026-12-10", "11000"), row(2, "2026-12-16", "5000")], 16000, today),
     ).toBeNull();

@@ -22,11 +22,12 @@ import {
 } from "@/features/new-booking/payment";
 import { InstallmentsEditor } from "@/features/new-booking/Installments";
 import { shortDay } from "@/features/new-booking/facts";
-import { PlanExtraNote } from "@/features/new-booking/PaymentSection";
+import { PlanDebtNote, PlanExtraNote } from "@/features/new-booking/PaymentSection";
 import {
   installmentsQuery,
   setCustomerDue,
   setInstallments,
+  setPlanDebt,
   setPlanExtra,
   type Installments,
 } from "./api";
@@ -53,10 +54,12 @@ function Schedule({
   start,
   onDone,
   onOneDate,
+  debt = 0,
 }: {
   id: string;
   sched: Installments | null;
   outstanding: number;
+  debt?: number;
   currency: string;
   canEdit: boolean;
   start?: string | undefined;
@@ -64,7 +67,10 @@ function Schedule({
   onOneDate: () => void;
 }) {
   const today = todayCairo();
-  const left = sched ? sched.left : outstanding;
+  // a schedule covers what is left minus the debt with no date (owner 2026-12-16): the form works on the whole
+  const left = sched
+    ? Math.round((sched.left + Math.min(debt, outstanding)) * 100) / 100
+    : outstanding;
   const [rows, setRows] = useState<Installment[]>(() =>
     sched ? rowsToEdit(sched) : splitEvenly(outstanding, 2, today, start ?? ""),
   );
@@ -74,11 +80,12 @@ function Schedule({
   const qc = useQueryClient();
   // more than what is left (owner 2026-12-16, like «إنشاء حجز»): the latest payments are cut to fit, the cut part is
   // the planned extra — it becomes the customer's balance once he pays it
-  const err = installmentsProblem(rows, left, today, undefined, true);
+  const err = installmentsProblem(rows, left, today, undefined, true, true);
   const plan = planOf(rows, left);
   const save = async () => {
     setBusy(true);
     try {
+      await setPlanDebt(id, plan.debt);
       if (plan.rows.length >= 2) {
         // the server cuts the schedule the same way and keeps the planned extra
         await setInstallments(
@@ -100,7 +107,8 @@ function Schedule({
         "اتحفظ جدول الدفعات" +
           (plan.extra > 0
             ? ` — ومتوقع ${formatMoney(plan.extra, currency)} زيادة رصيد للعميل`
-            : ""),
+            : "") +
+          (plan.debt > 0 ? ` — و${formatMoney(plan.debt, currency)} مديونية على العميل` : ""),
       );
       await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
       setEdit(false);
@@ -165,12 +173,14 @@ function Schedule({
             today={today}
             start={start}
             allowExtra
+            allowLess
           />
           <PlanExtraNote
             extra={plan.extra}
             money={(n) => formatMoney(n, currency)}
             customerName=""
           />
+          <PlanDebtNote debt={plan.debt} money={(n) => formatMoney(n, currency)} customerName="" />
           <Input
             aria-label="سبب التعديل"
             placeholder="سبب التعديل (اختياري)"
@@ -212,7 +222,10 @@ export function CustomerDue({
   onDone,
   ids,
   start,
+  debt = 0,
 }: {
+  /** the part of what is left with no date: the customer's debt (owner 2026-12-16) */
+  debt?: number;
   /** the trip's first day (spreading instalments) */
   start?: string | undefined;
   /** every service of the booking gets the same date (the booking page) */
@@ -227,7 +240,8 @@ export function CustomerDue({
   const [edit, setEdit] = useState(false);
   const [date, setDate] = useState(due?.date ?? "");
   const [way, setWay] = useState(due?.way ?? "");
-  // «هيدفع كام؟» (owner 2026-12-16): empty = what is left; more = the planned extra (his balance once paid)
+  // «هيدفع كام؟» (owner 2026-12-16): empty = as it is; more = the planned extra (his balance once paid); less = the
+  // rest stays the customer's debt with no date
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [splitting, setSplitting] = useState(false);
@@ -237,15 +251,19 @@ export function CustomerDue({
   const today = todayCairo();
   const late = sched
     ? sched.late_count > 0
-    : Boolean(due?.date && due.date < today && outstanding > 0);
+    : Boolean(due?.date && due.date < today && outstanding - debt > 0.005);
   const typed = amount.trim() === "" ? null : Number(amount.replace(/,/g, ""));
   const extra =
     typed !== null && Number.isFinite(typed) && typed > outstanding
       ? Math.round((typed - Math.max(0, outstanding)) * 100) / 100
       : 0;
+  const lessDebt =
+    typed !== null && Number.isFinite(typed) && typed >= 0 && typed < outstanding
+      ? Math.round((outstanding - typed) * 100) / 100
+      : 0;
   const save = async () => {
-    if (typed !== null && (!Number.isFinite(typed) || typed < outstanding - 0.01)) {
-      toast.error(`اكتب الباقي (${formatMoney(outstanding, currency)}) أو أكتر — أو سيبه فاضي`);
+    if (typed !== null && (!Number.isFinite(typed) || typed < 0)) {
+      toast.error("اكتب المبلغ رقم موجب — أو سيبه فاضي");
       return;
     }
     if (extra > 0 && !way) {
@@ -255,6 +273,7 @@ export function CustomerDue({
     setBusy(true);
     try {
       const all = ids?.length ? ids : [id];
+      if (typed !== null) await setPlanDebt(id, lessDebt);
       for (const x of all) await setCustomerDue(x, date || null, way);
       if (typed !== null) {
         // the planned extra sits on the last service; the others lose any older one
@@ -263,7 +282,8 @@ export function CustomerDue({
       }
       toast.success(
         "اتحفظ ميعاد الدفع" +
-          (extra > 0 ? ` — ومتوقع ${formatMoney(extra, currency)} زيادة رصيد للعميل` : ""),
+          (extra > 0 ? ` — ومتوقع ${formatMoney(extra, currency)} زيادة رصيد للعميل` : "") +
+          (lessDebt > 0 ? ` — و${formatMoney(lessDebt, currency)} مديونية على العميل` : ""),
       );
       setAmount("");
       setEdit(false);
@@ -286,6 +306,11 @@ export function CustomerDue({
         <CalendarClock className={cn("size-4", late ? "text-bad" : "text-primary")} />
         <span className="font-medium">العميل هيدفع</span>
         {outstanding > 0 && <b className="tabular-nums">{formatMoney(outstanding, currency)}</b>}
+        {debt > 0 && outstanding > 0 && (
+          <span className="text-xs text-warn">
+            (منها {formatMoney(Math.min(debt, outstanding), currency)} مديونية من غير ميعاد)
+          </span>
+        )}
         {sched ? (
           <span>
             على {sched.items.length} دفعات
@@ -329,6 +354,7 @@ export function CustomerDue({
           sched={sched}
           outstanding={outstanding}
           currency={currency}
+          debt={debt}
           canEdit={canEdit && (sched?.can_edit ?? true)}
           start={start}
           onDone={() => {
@@ -384,11 +410,13 @@ export function CustomerDue({
           </Button>
           {outstanding > 0 && (
             <p className="w-full text-xs text-muted-foreground">
-              فاضي = الباقي. لو كتبت أكتر، الزيادة هتتحط رصيد للعميل لما يدفعها.
+              فاضي = زي ما هو. لو كتبت أكتر، الزيادة هتتحط رصيد للعميل لما يدفعها. لو كتبت أقل،
+              الفرق بيفضل مديونية على العميل من غير ميعاد.
             </p>
           )}
           <div className="w-full">
             <PlanExtraNote extra={extra} money={(n) => formatMoney(n, currency)} customerName="" />
+            <PlanDebtNote debt={lessDebt} money={(n) => formatMoney(n, currency)} customerName="" />
           </div>
         </div>
       )}

@@ -44,12 +44,10 @@ describe("«هيدفع بعدين» above the booking", () => {
       extra_currency: "EGP",
     });
   });
-  it("empty = the rest; less than the rest is refused; the extra needs a way", () => {
+  it("empty = the rest; less = the rest is debt (owner 2026-12-16); the extra needs a way", () => {
     const pay = { ...emptyPay(), restWay: "transfer" as const, dueDate: "2026-12-20" };
     expect(paySummary(rows, pay, "EGP", 0).planExtra).toBe(0);
-    expect(payProblem(rows, { ...pay, laterAmount: "900" }, "EGP", 0, fx, today)).toMatch(
-      /أقل من الباقي/,
-    );
+    expect(payProblem(rows, { ...pay, laterAmount: "900" }, "EGP", 0, fx, today)).toBeNull();
     expect(
       payProblem(rows, { ...pay, restWay: "", laterAmount: "1200" }, "EGP", 0, fx, today),
     ).toMatch(/الزيادة هتتدفع إزاي/);
@@ -135,11 +133,11 @@ describe("a schedule above what is left", () => {
       extra_currency: "EGP",
     });
   });
-  it("on the booking page: one payment may be more, never less", () => {
+  it("on the booking page: one payment may be more, or less (the rest is debt)", () => {
     const one = [{ key: 1, date: "2026-12-20", amount: "1200", way: "transfer" as const }];
     expect(dueProblem(one, 1000, today)).toBeNull();
     expect(planOf(one, 1000)).toMatchObject({ extra: 200, way: "transfer" });
-    expect(dueProblem([{ ...one[0]!, amount: "800" }], 1000, today)).toMatch(/الباقي كله/);
+    expect(dueProblem([{ ...one[0]!, amount: "800" }], 1000, today)).toBeNull();
     expect(dueProblem(inst, 1000, today)).toBeNull();
     expect(planOf(inst, 1000)).toMatchObject({ extra: 200, way: "cash" });
   });

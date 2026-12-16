@@ -156,6 +156,10 @@ export type PaymentPlan = {
   extra_planned: number;
   extra_way: "transfer" | "cash" | "arrival" | "hotel" | null;
   extra_left: number;
+  /** planned BELOW what is left (owner 2026-12-16): stays owed as the customer's debt with no date */
+  debt_planned: number;
+  /** that debt still open for the booking and the ones made with it */
+  debt_left: number;
 };
 
 export function readPlan(v: unknown): PaymentPlan | null {
@@ -192,6 +196,8 @@ export function readPlan(v: unknown): PaymentPlan | null {
       ? o["extra_way"]
       : null) as PaymentPlan["extra_way"],
     extra_left: n("extra_left"),
+    debt_planned: n("debt_planned"),
+    debt_left: n("debt_left"),
   };
 }
 

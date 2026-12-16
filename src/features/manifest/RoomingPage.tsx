@@ -147,7 +147,9 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
                 </p>
               )}
               {!contracted && svc && (
-                <p className="text-xs text-muted-foreground"><SupplierLink id={svc.supplier.id} name={svc.supplier.name} /></p>
+                <p className="text-xs text-muted-foreground">
+                  <SupplierLink id={svc.supplier.id} name={svc.supplier.name} />
+                </p>
               )}
             </div>
           </div>
@@ -219,7 +221,12 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
               "border-good/40 bg-good/10",
               "text-good",
             ],
-            [unit === "الغرف" ? "غرف متبقية" : "المتبقي", left, "border-gold/40 bg-gold/10", "text-gold"],
+            [
+              unit === "الغرف" ? "غرف متبقية" : "المتبقي",
+              left,
+              "border-gold/40 bg-gold/10",
+              "text-gold",
+            ],
           ] as [string, number, string, string][]
         ).map(([k, v, box, txt]) => (
           <div
@@ -456,6 +463,7 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
             id={id}
             due={b.customer_due}
             outstanding={b.outstanding}
+            debt={readPlan(b.payment_plan)?.debt_left ?? 0}
             currency={b.currency}
             canEdit
             onDone={refresh}

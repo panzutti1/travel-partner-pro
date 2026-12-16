@@ -1,5 +1,5 @@
 // Paying LESS than the booking (owner 2026-12-16: «حجز 10,000 … يدفع أقل 8,000 … الـ 2,000 هتبقى مديونية على
-// العميل»): the part not planned stays owed with no date (server: 20261216170000_planned_debt).
+// العميل»): the part not planned stays owed with no date (server: 20261216164147_planned_debt).
 import { describe, expect, it } from "vitest";
 import {
   emptyPay,

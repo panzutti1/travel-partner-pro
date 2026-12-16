@@ -125,6 +125,8 @@ import {
   infoText,
   rowWords,
   tabService,
+  leftAll,
+  extraLeft,
   type MTab,
 } from "./model";
 
@@ -460,7 +462,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     ...(w.info ? [{ id: "info", label: w.info, w: 13 }] : []),
     { id: "in", label: w.start, w: 6, sort: (r) => r.start },
     { id: "out", label: w.end, w: 6, sort: (r) => r.end },
-    { id: "value", label: "القيمة", w: 10, sort: (r) => r.outstanding },
+    { id: "value", label: "القيمة", w: 10, sort: (r) => leftAll(r) },
     ...(showActions ? [{ id: "act", label: "الإجراءات", w: 12.5 }] : []),
   ];
   const colWeight = sheetCols.reduce((a, c) => a + c.w, 0);
@@ -523,7 +525,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     const t = (totals[r.currency] ??= { due: 0, paid: 0, outstanding: 0 });
     t.due += r.due;
     t.paid += r.paid;
-    t.outstanding += Math.max(0, r.outstanding);
+    t.outstanding += leftAll(r);
   }
   // hotels count rooms, the rest count people: never add the two into one number — only the rows shown
   const roomsAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? x.l.count : 0), 0);
@@ -1293,17 +1295,23 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           <span className="text-muted-foreground/60">نفس الحجز</span>
                         ) : (
                           <>
-                            {r.at_hotel <= 0 && r.outstanding <= 0 && (
+                            {r.at_hotel <= 0 && leftAll(r) <= 0 && (
                               <span className="font-semibold text-[oklch(0.45_0.12_150)] dark:text-good">
                                 خالص
                               </span>
                             )}
-                            {r.outstanding > 0 && (
+                            {leftAll(r) > 0 && (
                               <span className="block text-bad">
                                 <span className="text-muted-foreground">عليه </span>
                                 <b className="whitespace-nowrap" dir="ltr">
-                                  {formatMoney(r.outstanding, r.currency)}
+                                  {formatMoney(leftAll(r), r.currency)}
                                 </b>
+                                {extraLeft(r) > 0 && (
+                                  <span className="block text-muted-foreground">
+                                    منها {formatMoney(extraLeft(r), r.currency)} زيادة رصيد
+                                    {r.extra_way === "hotel" ? ` ${rw.atProvider}` : ""}
+                                  </span>
+                                )}
                               </span>
                             )}
                             {r.at_hotel > 0 && (

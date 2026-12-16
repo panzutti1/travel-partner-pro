@@ -746,6 +746,9 @@ function Overview({
           <div className={`ws-card ${v.left > 0 ? "bad" : "good"}`}>
             <small>{v.left < 0 ? "زيادة للعميل" : "المتبقي"}</small>
             <b className="num">{formatMoney(Math.abs(v.left), c)}</b>
+            {v.extra > 0 && v.left > 0 && (
+              <small className="num">منها {formatMoney(v.extra, c)} زيادة رصيد</small>
+            )}
           </div>
         </div>
       ))}
@@ -1038,7 +1041,7 @@ function PayPart({
 
   // the main currency (the biggest total); the others are listed beside it
   const curs = Object.entries(money).sort((a, b) => b[1].due - a[1].due);
-  const [cur, m0] = curs[0] ?? [anchor.currency, { due: 0, paid: 0, left: 0 }];
+  const [cur, m0] = curs[0] ?? [anchor.currency, { due: 0, paid: 0, left: 0, extra: 0 }];
   const pct = m0.due > 0 ? Math.min(100, Math.round((m0.paid / m0.due) * 100)) : 0;
   const state = payState(m0);
   const rows = paidRows(live);
@@ -1088,6 +1091,9 @@ function PayPart({
           </span>
           <small>المتبقي</small>
           <b className="num">{formatMoney(m0.left, cur)}</b>
+          {m0.extra > 0 && m0.left > 0 && (
+            <small className="num">منها {formatMoney(m0.extra, cur)} زيادة رصيد للعميل</small>
+          )}
           {others((v) => v.left) && <small className="num">{others((v) => v.left)}</small>}
         </div>
         <div className="ws-kpi">

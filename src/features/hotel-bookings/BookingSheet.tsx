@@ -40,6 +40,7 @@ import {
   emptyFilters,
   groupAlerts,
   groupPay,
+  leftWithExtra,
   sheetCsv,
   sheetTotals,
   staleUnconfirmed,
@@ -525,7 +526,8 @@ const GRID: Col[] = [
     on: true,
     num: true,
     get: (g) => {
-      const o = moneyOf(g, "outstanding");
+      // with the planned extra still expected (owner 2026-12-16)
+      const o = g.money.reduce((a, m) => a + leftWithExtra(m), 0);
       return {
         ...plain(o > 0 ? num(o) : o < 0 ? `زيادة ${num(-o)}` : "—", o),
         cls: o > 0 ? "font-semibold text-bad" : o < 0 ? "text-warn" : "text-muted-foreground",

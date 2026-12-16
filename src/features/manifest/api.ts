@@ -68,6 +68,7 @@ export function manifestQuery(from: string, to: string) {
           outstanding: Number(x.outstanding),
           at_hotel: Number(x.at_hotel),
           on_arrival: Number(x.on_arrival),
+          extra: Number(x.extra ?? 0),
         }))
         .flatMap((x) => splitLegs(x, from, to));
     },

@@ -60,6 +60,7 @@ import {
   groupTypes,
   hasOutstanding,
   isUpcoming,
+  leftWithExtra,
   prioritizeRows,
   typeLabel,
   type BookingPriority,
@@ -685,9 +686,14 @@ export function BookingsWorkspace(p: Props) {
                               {g.money.map((m) => (
                                 <span
                                   key={m.currency}
-                                  className={`block ${m.outstanding > 0 ? "bad" : ""}`}
+                                  className={`block ${leftWithExtra(m) > 0 ? "bad" : ""}`}
                                 >
-                                  {formatMoney(m.outstanding, m.currency)}
+                                  {formatMoney(leftWithExtra(m), m.currency)}
+                                  {(m.extra ?? 0) > 0 && m.outstanding >= -0.005 && (
+                                    <small className="block muted">
+                                      منها {formatMoney(m.extra!, m.currency)} زيادة رصيد
+                                    </small>
+                                  )}
                                 </span>
                               ))}
                             </td>

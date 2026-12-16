@@ -11671,6 +11671,14 @@ export type Database = {
           reservation_id: string;
         }[];
       };
+      booking_plan_extras: {
+        Args: { _ids: string[] };
+        Returns: {
+          extra: number;
+          reservation_id: string;
+          way: string | null;
+        }[];
+      };
       booking_group_pay: {
         Args: { _key: string; _payment: Json; _reservation: string };
         Returns: Json;

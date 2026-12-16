@@ -6,6 +6,7 @@ import {
   HOTEL_HEAD,
   INTERNAL_HEAD,
   atHotelLeft,
+  leftAll,
   byProvider,
   supplierSheet,
   tabOf,
@@ -153,10 +154,10 @@ export async function internalXlsx(
           c.alignment = { vertical: "top", wrapText: true };
           c.border = { bottom: { style: "hair", color: { argb: "FFCCD3D0" } } };
         });
-        if (r.outstanding > 0) row.getCell(12).font = { bold: true, color: { argb: "FFB42318" } };
+        if (leftAll(r) > 0) row.getCell(12).font = { bold: true, color: { argb: "FFB42318" } };
       }
       paid[r.currency] = (paid[r.currency] ?? 0) + r.paid;
-      if (r.outstanding > 0) owed[r.currency] = (owed[r.currency] ?? 0) + r.outstanding;
+      if (leftAll(r) > 0) owed[r.currency] = (owed[r.currency] ?? 0) + leftAll(r);
     }
     [30, 10, 26, 13, 13, 10, 10, 22, 10, 16, 16, 16, 30, 30].forEach(
       (w, i) => (ws.getColumn(i + 1).width = w),

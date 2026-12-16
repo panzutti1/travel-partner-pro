@@ -9,7 +9,11 @@ import type { StayQuote } from "@/features/operations/api";
 type Fns = Database["public"]["Functions"];
 export type CatalogHotel = Fns["hotel_booking_catalog"]["Returns"][number];
 /** A row of the board; `group_id` = the booking (several services booked together) it belongs to. */
-export type BoardRow = Fns["booking_board"]["Returns"][number] & { group_id?: string | null };
+export type BoardRow = Fns["booking_board"]["Returns"][number] & {
+  group_id?: string | null;
+  /** planned above the booking and not paid yet (owner 2026-12-16: shown in «المتبقي» on the lists) */
+  extra?: number;
+};
 export type BookingKind = "hotel" | "service";
 export type PaymentAccount = Fns["hotel_booking_accounts"]["Returns"][number];
 export type CatalogRoomType = { id: string; code: string; name: string; occupancy: number };
@@ -209,6 +213,13 @@ export function boardQuery(kind: BookingKind | "all", q: string) {
       });
       if (g.error) fail(g.error, "تعذر تحميل الحجوزات.");
       const of = new Map((g.data ?? []).map((x) => [x.reservation_id, x.group_id] as const));
+      // the planned extra still expected (paid later above the booking) — shown with «المتبقي»
+      const ex = await supabase.rpc("booking_plan_extras", {
+        _ids: rows.map((x) => x.reservation_id),
+      });
+      const extraOf = new Map(
+        (ex.error ? [] : (ex.data ?? [])).map((x) => [x.reservation_id, Number(x.extra)] as const),
+      );
       // sold under the minimum / cost and waiting for the GM (or refused): their own section
       const h = await supabase.rpc("price_holds");
       const held = new Map(
@@ -219,6 +230,7 @@ export function boardQuery(kind: BookingKind | "all", q: string) {
       return rows.map((x) => ({
         ...x,
         group_id: of.get(x.reservation_id) ?? null,
+        ...(extraOf.get(x.reservation_id) ? { extra: extraOf.get(x.reservation_id)! } : {}),
         ...(held.has(x.reservation_id) && x.section !== "cancelled"
           ? { section: "price", price_hold: held.get(x.reservation_id) }
           : {}),

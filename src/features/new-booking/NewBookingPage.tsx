@@ -524,6 +524,7 @@ export function NewBookingPage({
   const book = useMutation({
     mutationFn: async () => {
       if (problem) throw new Error(problem);
+      if (!effective) throw new Error("اختار العميل قبل الحجز");
       // a hotel typed by name (not registered) is registered as a supplier first (owner 2026-11-27)
       // …and a transport company typed by name, the same way (owner 2026-12-02)
       const ready = await registerNewTransport(await registerNewHotels(lines));
@@ -548,19 +549,10 @@ export function NewBookingPage({
         key,
         currency,
         notes,
-        customer: effective!,
+        customer: effective,
         pax,
         lines: plan.send,
-        pay: fb
-          ? {
-              lines: pp.lines,
-              group: {
-                payments: [],
-                due_date: g.due_date || todayIso(),
-                rest_way: g.rest_way || "",
-              },
-            }
-          : pp,
+        pay: pp,
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
       if (lateFrom) payload["late_note"] = lateNote.trim();
@@ -573,7 +565,7 @@ export function NewBookingPage({
       if (plan.deferred.length && root && !root["due_date"]) root["due_date"] = todayIso();
       return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never).then(
         async (r) => {
-          if (fb) {
+          if (fb && !(pp.group as Record<string, unknown>)["collection_explicit"]) {
             const gg = pp.group as Record<string, unknown>;
             const money =
               ((gg["payments"] as unknown[] | undefined)?.length ?? 0) > 0 || gg["use_balance"];

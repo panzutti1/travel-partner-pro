@@ -263,6 +263,7 @@ export function PaymentSection({
       )}
 
       <div className="space-y-4 p-4">
+        {state.collectionError && <p className="text-sm text-bad">تعذر تحميل الموردين المرتبطين بالحجز — حدّث الصفحة قبل تحديد دفع عند المورد</p>}
         <ModeSwitch now={pay.now} onNow={(now) => set({ now })} />
         {!pay.now ? (
           <div className="space-y-3 rounded-lg border p-3">
@@ -439,6 +440,14 @@ export function PaymentSection({
             )}
           </>
         )}
+        {(pay.laterTargets?.length || pay.supplier.targets?.length || pay.installments.some((r) => r.targets?.length)) ? <dl aria-label="توزيع الدفع" className="space-y-2 border-t pt-3 text-sm">
+          {[...(pay.now ? pay.supplier.targets ?? [] : []), ...(s.split ? pay.installments.filter((r) => r.way === "hotel").flatMap((r) => r.targets ?? []) : pay.restWay === "hotel" ? pay.laterTargets ?? [] : [])].map((t, i) => {
+            const o = state.collectionOptions.find((x) => x.key === t.key);
+            return <div key={`${t.key}-${i}`} className="flex flex-wrap justify-between gap-2"><dt>عند {o?.supplier_name ?? "المورد"} · {o?.title}</dt><dd className="tabular-nums font-medium">{money(Number(t.amount) || 0)}</dd></div>;
+          })}
+          {s.later + s.arrival > 0 && <div className="flex justify-between gap-2"><dt>عندنا</dt><dd className="tabular-nums font-medium">{money(s.later + s.arrival)}</dd></div>}
+          {s.planDebt > 0 && <div className="flex justify-between gap-2 text-warn"><dt>مديونية بلا موعد</dt><dd className="tabular-nums">{money(s.planDebt)}</dd></div>}
+        </dl> : null}
       </div>
     </section>
   );

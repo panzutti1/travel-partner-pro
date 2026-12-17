@@ -14740,6 +14740,17 @@ export type Database = {
         Args: { _lines?: Json; _reservation?: string }
         Returns: Json
       }
+      booking_collection_schedule_save: {
+        Args: {
+          _box?: string
+          _items: Json
+          _key: string
+          _note?: string
+          _reservation: string
+          _version?: string
+        }
+        Returns: Json
+      }
       booking_collection_schedule_set: {
         Args: {
           _box?: string

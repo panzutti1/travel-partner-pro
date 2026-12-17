@@ -29,6 +29,7 @@ export function fitTargets(targets: readonly CollectionTarget[] | undefined, amo
     left -= take;
     return take > 0 ? [{ ...t, amount: String(take / 100) }] : [];
   });
+}
 export function targetPayload(targets: readonly CollectionTarget[] | undefined) {
   return (targets ?? []).map((t) => ({ key: t.key, amount: collectionAmount(t.amount), ...(t.supplierId ? { supplier_id: t.supplierId } : {}) }));
 }

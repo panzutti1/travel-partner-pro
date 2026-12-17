@@ -13,7 +13,13 @@
 import type { Json } from "@/integrations/supabase/types";
 import type { PaymentTerms, TermsLookup } from "@/features/payments/api";
 import { lineTotal, type Line, type Pax } from "./model";
-import { collectionAmount, fitTargets, targetProblem, type CollectionOption, type CollectionTarget } from "./collection-targets";
+import {
+  collectionAmount,
+  fitTargets,
+  targetProblem,
+  type CollectionOption,
+  type CollectionTarget,
+} from "./collection-targets";
 
 export type RestWay = "" | "transfer" | "cash" | "arrival" | "hotel";
 export const REST_WAYS: { key: Exclude<RestWay, "">; label: string; hint: string }[] = [
@@ -49,7 +55,13 @@ export type PayState = {
 };
 
 export type PayWay = Exclude<RestWay, "">;
-export type Installment = { key: number; date: string; amount: string; way: PayWay; targets?: CollectionTarget[] };
+export type Installment = {
+  key: number;
+  date: string;
+  amount: string;
+  way: PayWay;
+  targets?: CollectionTarget[];
+};
 
 export const emptyPay = (): PayState => ({
   now: false,
@@ -314,7 +326,14 @@ export function paySummary(
   // what he paid the supplier now goes on the new services in order, each up to its price; anything above all of
   // them rides on the last one (the server records it there and the extra becomes his balance)
   const paidThere: Record<number, number> = {};
-  const scoped = pay.collectionScoped === true || mine.some((r) => r.collector) || Boolean(pay.laterTargets?.length || pay.supplier.targets?.length || pay.installments.some((r) => r.targets?.length));
+  const scoped =
+    pay.collectionScoped === true ||
+    mine.some((r) => r.collector) ||
+    Boolean(
+      pay.laterTargets?.length ||
+      pay.supplier.targets?.length ||
+      pay.installments.some((r) => r.targets?.length),
+    );
   let wantNow = supplier;
   const open = mine.filter((r) => r.key >= 0);
   if (scoped) {
@@ -335,13 +354,22 @@ export function paySummary(
   const parts: Record<number, { arrival: number; hotel: number; supplierNow?: number }> = {};
   const plannedThere: Record<number, number> = {};
   if (scoped) {
-    const ts = split ? (trim?.rows ?? pay.installments).filter((r) => r.way === "hotel").flatMap((r) => r.targets ?? []) : pay.restWay === "hotel" ? fitTargets(pay.laterTargets, planRest) : [];
-    for (const t of ts) plannedThere[Number(t.key)] = r2((plannedThere[Number(t.key)] ?? 0) + (collectionAmount(t.amount) || 0));
+    const ts = split
+      ? (trim?.rows ?? pay.installments)
+          .filter((r) => r.way === "hotel")
+          .flatMap((r) => r.targets ?? [])
+      : pay.restWay === "hotel"
+        ? fitTargets(pay.laterTargets, planRest)
+        : [];
+    for (const t of ts)
+      plannedThere[Number(t.key)] = r2(
+        (plannedThere[Number(t.key)] ?? 0) + (collectionAmount(t.amount) || 0),
+      );
   }
   for (const r of mine) {
     const room = Math.max(0, (r.total ?? 0) - Math.min(paidThere[r.key] ?? 0, r.total ?? 0));
     const a = r2(Math.min(wantArrival, r.arrivalOk ? room : 0));
-    const h = r2(Math.min(scoped ? plannedThere[r.key] ?? 0 : wantHotel, r.hotelCap, room - a));
+    const h = r2(Math.min(scoped ? (plannedThere[r.key] ?? 0) : wantHotel, r.hotelCap, room - a));
     if (a > 0 || h > 0) parts[r.key] = { arrival: Math.max(0, a), hotel: Math.max(0, h) };
     wantArrival = r2(wantArrival - Math.max(0, a));
     wantHotel = r2(wantHotel - Math.max(0, h));
@@ -399,14 +427,20 @@ export function payProblem(
 ): string | null {
   const s = paySummary(rows, pay, currency, available, fx);
   if (pay.collectionScoped || rows.some((r) => r.collector)) {
-    const options = rows.flatMap((r) => r.collector ? [r.collector] : []);
-    const check = (t: CollectionTarget[] | undefined, amount: number) => targetProblem(t, amount, options);
+    const options = rows.flatMap((r) => (r.collector ? [r.collector] : []));
+    const check = (t: CollectionTarget[] | undefined, amount: number) =>
+      targetProblem(t, amount, options);
     const actualError = pay.now ? check(pay.supplier.targets, s.supplier) : null;
     if (actualError) return actualError;
     if (s.split) {
-      for (const r of pay.installments) if (r.way === "hotel") { const e = check(r.targets, collectionAmount(r.amount)); if (e) return e; }
+      for (const r of pay.installments)
+        if (r.way === "hotel") {
+          const e = check(r.targets, collectionAmount(r.amount));
+          if (e) return e;
+        }
     } else if (pay.restWay === "hotel" && s.planRest + s.planExtra > 0) {
-      const e = check(pay.laterTargets, s.planRest + s.planExtra); if (e) return e;
+      const e = check(pay.laterTargets, s.planRest + s.planExtra);
+      if (e) return e;
     }
   }
   const boxProblem =
@@ -513,15 +547,36 @@ export function payPayload(
       : {};
   const debt = s.planDebt > 0 ? { debt_planned: s.planDebt } : {};
   const scoped = pay.collectionScoped === true || rows.some((r) => r.collector);
-  const targets = (ts: CollectionTarget[] | undefined) => (ts ?? []).map((t) => ({
-    line_index: rows.findIndex((r) => String(r.key) === t.key), amount: collectionAmount(t.amount), ...(t.supplierId ? { supplier_id: t.supplierId } : {}),
-  }));
-  const explicit = scoped ? {
-    collection_explicit: true,
-    collection_now: pay.now ? targets(pay.supplier.targets) : [],
-    collection_items: s.split ? pay.installments.map((r) => ({ date: r.date, amount: collectionAmount(r.amount), way: r.way, targets: r.way === "hotel" ? targets(r.targets) : [] })) : s.planRest + s.planExtra > 0 ? [{ date: pay.dueDate, amount: s.planRest + s.planExtra, way: pay.restWay, targets: pay.restWay === "hotel" ? targets(pay.laterTargets) : [] }] : [],
-    ...(pay.arrivalBox ? { extra_box: pay.arrivalBox } : {}),
-  } : {};
+  const targets = (ts: CollectionTarget[] | undefined) =>
+    (ts ?? []).map((t) => ({
+      line_index: rows.findIndex((r) => String(r.key) === t.key),
+      amount: collectionAmount(t.amount),
+      ...(t.supplierId ? { supplier_id: t.supplierId } : {}),
+    }));
+  const explicit = scoped
+    ? {
+        collection_explicit: true,
+        collection_now: pay.now ? targets(pay.supplier.targets) : [],
+        collection_items: s.split
+          ? pay.installments.map((r) => ({
+              date: r.date,
+              amount: collectionAmount(r.amount),
+              way: r.way,
+              targets: r.way === "hotel" ? targets(r.targets) : [],
+            }))
+          : s.planRest + s.planExtra > 0
+            ? [
+                {
+                  date: pay.dueDate,
+                  amount: s.planRest + s.planExtra,
+                  way: pay.restWay,
+                  targets: pay.restWay === "hotel" ? targets(pay.laterTargets) : [],
+                },
+              ]
+            : [],
+        ...(pay.arrivalBox ? { extra_box: pay.arrivalBox } : {}),
+      }
+    : {};
   const sched = { ...(split ? { installments } : {}), ...extra, ...debt, ...explicit };
   const way = one ? one.way : pay.restWay;
   if (!pay.now)

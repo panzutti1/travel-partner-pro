@@ -287,7 +287,14 @@ export function PaymentSection({
             ) : (
               <>
                 <WayPick ways={ways} value={pay.restWay} onPick={pickWay} optional={before <= 0} />
-                {pay.restWay === "hotel" && <CollectionPick options={state.collectionOptions.filter((o) => o.currency === currency)} targets={pay.laterTargets} amount={s.planRest + s.planExtra} onChange={(laterTargets) => set({ laterTargets })} />}
+                {pay.restWay === "hotel" && (
+                  <CollectionPick
+                    options={state.collectionOptions.filter((o) => o.currency === currency)}
+                    targets={pay.laterTargets}
+                    amount={s.planRest + s.planExtra}
+                    onChange={(laterTargets) => set({ laterTargets })}
+                  />
+                )}
                 <LaterAmount
                   value={pay.laterAmount ?? ""}
                   onChange={(laterAmount) => set({ laterAmount })}
@@ -327,7 +334,14 @@ export function PaymentSection({
               balanceAllowed={balanceAllowed}
               atSupplier
             />
-            {s.supplier > 0 && <CollectionPick options={state.collectionOptions.filter((o) => o.currency === currency)} targets={pay.supplier.targets} amount={s.supplier} onChange={(targets) => set({ supplier: { ...pay.supplier, targets } })} />}
+            {s.supplier > 0 && (
+              <CollectionPick
+                options={state.collectionOptions.filter((o) => o.currency === currency)}
+                targets={pay.supplier.targets}
+                amount={s.supplier}
+                onChange={(targets) => set({ supplier: { ...pay.supplier, targets } })}
+              />
+            )}
 
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-lg bg-muted/60 px-3 py-2">
@@ -375,12 +389,21 @@ export function PaymentSection({
                     start={start}
                     allowExtra
                     allowLess
-                    collectionOptions={state.collectionOptions.filter((o) => o.currency === currency)}
+                    collectionOptions={state.collectionOptions.filter(
+                      (o) => o.currency === currency,
+                    )}
                   />
                 ) : (
                   <>
                     <WayPick ways={ways} value={pay.restWay} onPick={pickWay} />
-                    {pay.restWay === "hotel" && <CollectionPick options={state.collectionOptions.filter((o) => o.currency === currency)} targets={pay.laterTargets} amount={s.planRest + s.planExtra} onChange={(laterTargets) => set({ laterTargets })} />}
+                    {pay.restWay === "hotel" && (
+                      <CollectionPick
+                        options={state.collectionOptions.filter((o) => o.currency === currency)}
+                        targets={pay.laterTargets}
+                        amount={s.planRest + s.planExtra}
+                        onChange={(laterTargets) => set({ laterTargets })}
+                      />
+                    )}
                     <LaterAmount
                       value={pay.laterAmount ?? ""}
                       onChange={(laterAmount) => set({ laterAmount })}

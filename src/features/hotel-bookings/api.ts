@@ -608,6 +608,7 @@ export type InstallmentRow = {
   paid: number;
   left: number;
   status: "paid" | "partial" | "due" | "late";
+  targets?: { reservation_id: string; supplier_id: string; supplier_name: string; amount: number; paid: number; left: number }[];
 };
 export type Installments = {
   anchor: string;

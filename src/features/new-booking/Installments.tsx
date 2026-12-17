@@ -165,7 +165,14 @@ export function InstallmentsEditor({
               >
                 <Trash2 className="size-4" />
               </Button>
-              {r.way === "hotel" && collectionOptions && <CollectionPick options={collectionOptions} targets={r.targets} amount={collectionAmount(r.amount)} onChange={(targets) => set(r.key, { targets })} />}
+              {r.way === "hotel" && collectionOptions && (
+                <CollectionPick
+                  options={collectionOptions}
+                  targets={r.targets}
+                  amount={collectionAmount(r.amount)}
+                  onChange={(targets) => set(r.key, { targets })}
+                />
+              )}
             </li>
           ))}
         </ol>

@@ -1,4 +1,4 @@
--- «حساب تمويل الشريك» (20261219020000_partner_loan_account) — rollback-only: ends with RAISE 'R:ok …', nothing stays.
+-- «حساب تمويل الشريك» (20261218234409_partner_loan_account) — rollback-only: ends with RAISE 'R:ok …', nothing stays.
 -- Finance can't create it; the GM creates it (book account = liability under 2); opening debt; paying an expense from
 -- it grows the debt (no «الرصيد غير كافٍ»), finance can't; a customer payment can't go in; paying him back from a
 -- company account lowers it, never past zero; reversing a payment brings the debt back down; the books agree;

@@ -1,6 +1,6 @@
 -- Rollback-only, on the live bookings of 2026-12-18 (pick other ones if these moved on). Run AFTER the text of the
--- migrations 20261218170000_auto_offset_skips_supplier_part, 20261218170100_price_hold_money and
--- 20261218170200_supplier_short_to_customer in the same transaction. Nothing is committed: the last statement raises
+-- migrations 20261218170000_auto_offset_skips_supplier_part, 20261218170100_price_hold_money,
+-- 20261218170200_supplier_short_to_customer and 20261218170300_room_mark_means_paid in the same transaction. Nothing is committed: the last statement raises
 -- with the results, and the sequences are put back before it (setval is not transactional).
 --   A1 auto-offset, our share 10,525 + 12,850 at the hotel, balance 12,000 → only 10,525 spent    (R26-00024)
 --   A2 auto-offset, everything planned at the hotel, balance 5,000 → nothing spent               (R26-00097)
@@ -9,6 +9,11 @@
 --   B3 price held → paid 5,000 → booking cancelled → his balance                                  (R26-00009)
 --   C1 agreed 10,080 at the hotel, recorded 7,000 → 3,080 owed to us, nothing «at the hotel»     (R26-00097-1)
 --   C2 room by room: 5,000 of 12,850 recorded, then every room in → 7,850 owed to us              (R26-00024)
+--   D1 «سكن» with nothing typed = he paid the 12,850 agreed at the hotel (recorded once)           (R26-00024)
+--   D2 «سكن» after answering «لأ، مادفعش» (0) → the 12,850 is owed to us                           (R26-00024)
+--   D3 after D1 the whole check-in records nothing more (no double)                               (R26-00024)
+-- D moves R26-00024's dates to today inside its sub-block (a room can't be marked before its day) and pays our
+-- share first (10,525) so the room is covered.
 -- Each case runs in its own sub-block that is undone before the next one.
 CREATE TEMP TABLE seq_snap AS SELECT schemaname, sequencename, last_value FROM pg_sequences;
 CREATE TEMP TABLE r (k text, ok boolean, info text);
@@ -45,7 +50,7 @@ END $f$;
 DO $$
 DECLARE gm uuid := 'bb05656c-e8fd-46cb-ad56-10e4164d2dc2'; emp uuid := '1487e249-16a8-4f8b-a0d9-50df4d2e7a57';
   x uuid; y uuid; p uuid; c0 numeric; used numeric; l0 numeric; pl0 numeric; res jsonb; h text; ap uuid;
-  k text; ok boolean; info text; e text;
+  k text; ok boolean; info text; e text; i integer;
 BEGIN
   PERFORM pg_temp.who(gm);
 
@@ -151,6 +156,43 @@ BEGIN
     RAISE EXCEPTION 'undo';
   EXCEPTION WHEN others THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e <> 'undo' THEN k := 'C2'; ok := false; info := e; END IF; END;
   INSERT INTO r VALUES (k, ok, info);
+
+  -- D1 / D2 / D3
+  FOR i IN 1 .. 3 LOOP
+  BEGIN
+    x := pg_temp.rid('R26-00024'); pl0 := ops_private.sup_collect_planned(x);
+    UPDATE public.reservation_extras SET service_date = ops_private.hb_today(),
+           details = details || jsonb_build_object('check_in', ops_private.hb_today()::text)
+     WHERE reservation_id = x AND status <> 'cancelled';
+    PERFORM pg_temp.pay(x, pg_temp.left_(x) - pl0);
+    l0 := pg_temp.left_(x);
+    res := ops_private.ext_units((SELECT e2 FROM reservation_extras e2 WHERE e2.reservation_id = x AND e2.status <> 'cancelled' LIMIT 1));
+    IF i = 2 THEN
+      PERFORM public.hotel_room_mark_collect(x, jsonb_build_array(jsonb_build_object('room_type_id', res->0->>'room_type_id',
+                'unit_idx', 0, 'status', 'in')), 0, 'اختبار');
+      k := 'D2 سكن بعد «لأ، مادفعش»';
+      ok := ops_private.sup_collect_recorded(x) = 0 AND ops_private.sup_collect_planned(x) = 0 AND pg_temp.left_(x) = l0;
+      info := format('عند الفندق %s · اتسجل %s · عليه لينا %s', pl0, ops_private.sup_collect_recorded(x), pg_temp.left_(x));
+    ELSE
+      PERFORM public.hotel_room_mark(x, jsonb_build_array(jsonb_build_object('room_type_id', res->0->>'room_type_id',
+                'unit_idx', 0, 'status', 'in')));
+      IF i = 1 THEN
+        k := 'D1 سكن من غير مبلغ = دفع المتفق';
+        ok := ops_private.sup_collect_recorded(x) = pl0 AND ops_private.sup_collect_planned(x) = 0 AND pg_temp.left_(x) = l0 - pl0;
+        info := format('عند الفندق %s · اتسجل %s · عليه لينا %s → %s', pl0, ops_private.sup_collect_recorded(x), l0, pg_temp.left_(x));
+      ELSE
+        PERFORM ops_private.pay_hotel_part(x);
+        k := 'D3 تسكين الحجز كله بعدها مايسجلش تاني';
+        ok := ops_private.sup_collect_recorded(x) = pl0
+              AND (SELECT count(*) FROM supplier_collect_parts WHERE reservation_id = x) = 1;
+        info := format('اتسجل %s · مرات التسجيل %s', ops_private.sup_collect_recorded(x),
+                       (SELECT count(*) FROM supplier_collect_parts WHERE reservation_id = x));
+      END IF;
+    END IF;
+    RAISE EXCEPTION 'undo';
+  EXCEPTION WHEN others THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e <> 'undo' THEN k := 'D' || i; ok := false; info := e; END IF; END;
+  INSERT INTO r VALUES (k, ok, info);
+  END LOOP;
 END $$;
 
 -- give every number back, then undo everything by raising with the results

@@ -6,6 +6,7 @@
 --     مباشرة» (`hotel_assign`): it left the customer's account AND what we owe the hotel, so the customer's statement
 --     read «متسدد» and nobody could claim it from him;
 --   * room by room (`hotel_room_mark_collect`) the rest stayed «planned at the supplier» for ever.
+--     Now: once every room is in after an ANSWERED amount (0 = «لأ، مادفعش»), what was not collected is owed to us.
 -- Now the shortfall is the customer's debt to us (no document — it simply stays owed on the booking) and the
 -- supplier is owed his full cost (the planned part is closed, so payables count it). The plan is marked
 -- `collection_explicit` so the «عند المورد» sync (`pay_way_hotel_sync`) never plans it at the supplier again.
@@ -89,7 +90,8 @@ BEGIN
   END IF;
   res := ops_private.hb_room_mark(_reservation, _marks);
   -- every room / person is in now (owner 2026-12-18): the part the supplier did not collect is owed to us
-  IF coalesce(_collected, 0) > 0 AND jsonb_typeof(res) = 'array' AND jsonb_array_length(res) > 0
+  -- (an amount was answered — 0 included = «لأ، مادفعش»; a plain «سكن» with no question means he paid what was agreed)
+  IF _collected IS NOT NULL AND jsonb_typeof(res) = 'array' AND jsonb_array_length(res) > 0
      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(res) x WHERE coalesce(x->>'status', '') <> 'in') THEN
     PERFORM ops_private.hotel_short_close(_reservation, 'آخر غرف اتسكنت');
   END IF;

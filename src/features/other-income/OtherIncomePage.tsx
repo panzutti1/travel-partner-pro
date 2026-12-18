@@ -224,7 +224,7 @@ export function OtherIncomePage({
                 </span>
               </div>
               <div className="v">{moneyLines(k.total)}</div>
-              <Change now={k.total.EGP ?? 0} before={kb.total.EGP} />
+              <Change now={k.total["EGP"] ?? 0} before={kb.total["EGP"]} />
             </div>
             <div className="vxcr-kpi">
               <div className="h">
@@ -244,7 +244,7 @@ export function OtherIncomePage({
                 </span>
               </div>
               <div className="v">{moneyLines(k.avg)}</div>
-              <Change now={k.avg.EGP ?? 0} before={kb.avg.EGP} />
+              <Change now={k.avg["EGP"] ?? 0} before={kb.avg["EGP"]} />
             </div>
             <div className="vxcr-kpi">
               <div className="h">

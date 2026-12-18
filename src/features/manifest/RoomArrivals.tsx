@@ -46,7 +46,7 @@ import {
   type RoomArrival,
   type RoomMark,
 } from "./api";
-import { blockedText, hotelExtra, needsConfirm } from "./marks";
+import { blockedText, hotelExtra, hotelToAsk, needsConfirm } from "./marks";
 import { CheckinExAsk, type CheckinExMark } from "@/features/hotel-bookings/CheckinException";
 import { MarksConfirmBody } from "./MarksConfirm";
 import type { ManifestRow } from "./model";
@@ -200,7 +200,10 @@ export function RoomArrivalsBody({
     setBusy(true);
     setError("");
     try {
-      if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
+      // asked «العميل دفع عند الفندق؟» → his answer is recorded (0 = «لأ»); not asked → «سكن» means he paid
+      // what was agreed there, recorded by the server (owner 2026-12-18)
+      if (atHotel > 0 || (confirmPv && hotelToAsk(confirmPv) > 0))
+        await markRoomsCollect(id, marks, atHotel);
       else await markRooms(id, marks);
       setDraft({});
       await Promise.all([rooms.refetch(), settle.refetch()]);
@@ -740,8 +743,8 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto" dir="rtl">
         <DialogTitle>تسكين الغرف — {row.ref}</DialogTitle>
         <DialogDescription>
-          علّم كل غرفة «سكن» أو «لم يسكن» (واكتب السبب). الغرف اللي لم تسكن بتتسوّى في طلب واحد للمدير
-          العام.
+          علّم كل غرفة «سكن» أو «لم يسكن» (واكتب السبب). الغرف اللي لم تسكن بتتسوّى في طلب واحد
+          للمدير العام.
         </DialogDescription>
         <RoomArrivalsBody id={row.reservation_id} currency={row.currency} onClose={onClose} />
       </DialogContent>

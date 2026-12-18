@@ -72,7 +72,14 @@ import {
   setNoShow,
   type RoomArrival,
 } from "./api";
-import { blockedText, hotelExtra, lineInPhase, lineStatus, needsConfirm } from "./marks";
+import {
+  blockedText,
+  hotelExtra,
+  hotelToAsk,
+  lineInPhase,
+  lineStatus,
+  needsConfirm,
+} from "./marks";
 import {
   CheckinExDialog,
   checkinExWaitingQuery,
@@ -583,7 +590,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         }
         const atHotel = pv && needsConfirm(pv) ? await confirmMarks.ask(pv) : 0;
         if (atHotel === null) return;
-        if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
+        // asked «العميل دفع عند الفندق؟» → his answer is recorded (0 = «لأ»); not asked → «سكن» means he paid
+        // what was agreed there, recorded by the server (owner 2026-12-18)
+        if (atHotel > 0 || (pv && hotelToAsk(pv) > 0)) await markRoomsCollect(id, marks, atHotel);
         else await markRooms(id, marks);
         const extra = pv && atHotel > 0 ? hotelExtra(pv, atHotel) : 0;
         if (extra > 0.005)

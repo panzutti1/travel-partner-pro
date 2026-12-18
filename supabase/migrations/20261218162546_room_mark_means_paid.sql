@@ -7,7 +7,7 @@
 -- the last rooms take all that is left) through the unchanged `pay_hotel_amount` — the same documents as an amount
 -- typed in «دفع كام هناك؟». Recorded once: a later whole check-in records only what is still planned (nothing).
 -- An answered amount (`hotel_room_mark_collect`, 0 included = «لأ، مادفعش») keeps its own rule (see
--- 20261218170200_supplier_short_to_customer). Clearing / no-show / postponed marks record nothing.
+-- 20261218162535_supplier_short_to_customer). Clearing / no-show / postponed marks record nothing.
 CREATE OR REPLACE FUNCTION ops_private.hb_room_mark_paid(_reservation uuid, _marks jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql

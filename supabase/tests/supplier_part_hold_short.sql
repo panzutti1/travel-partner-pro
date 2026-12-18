@@ -1,6 +1,6 @@
 -- Rollback-only, on the live bookings of 2026-12-18 (pick other ones if these moved on). Run AFTER the text of the
--- migrations 20261218170000_auto_offset_skips_supplier_part, 20261218170100_price_hold_money,
--- 20261218170200_supplier_short_to_customer and 20261218170300_room_mark_means_paid in the same transaction. Nothing is committed: the last statement raises
+-- migrations 20261218162432_auto_offset_skips_supplier_part, 20261218162511_price_hold_money,
+-- 20261218162535_supplier_short_to_customer and 20261218162546_room_mark_means_paid in the same transaction. Nothing is committed: the last statement raises
 -- with the results, and the sequences are put back before it (setval is not transactional).
 --   A1 auto-offset, our share 10,525 + 12,850 at the hotel, balance 12,000 → only 10,525 spent    (R26-00024)
 --   A2 auto-offset, everything planned at the hotel, balance 5,000 → nothing spent               (R26-00097)

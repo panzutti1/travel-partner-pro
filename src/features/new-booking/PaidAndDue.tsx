@@ -30,6 +30,7 @@ import { PlanDebtNote, PlanExtraNote } from "./PaymentSection";
 import { paidHow, paidRows, paidState } from "./paid-list";
 import { memberTitle } from "./FollowServices";
 import { CollectionDueEditor } from "./CollectionDueEditor";
+import type { PlannedExtra } from "./planned-rows";
 
 /** «اللي اتدفع»: one line per payment, with how, its state, the services it paid, who recorded it and its receipt. */
 export function PaidList({ members }: { members: readonly BookingDetail[] }) {
@@ -112,6 +113,7 @@ export function DueRows({
   due,
   start,
   debt = 0,
+  extras = [],
 }: {
   anchor: string;
   /** the booking's services that still owe something (they all get the date) */
@@ -119,6 +121,8 @@ export function DueRows({
   owed: number;
   /** the part of what is left with no date: the customer's debt (owner 2026-12-16) */
   debt?: number;
+  /** amounts planned above what is left, kept apart on the plans (owner 2026-12-18) */
+  extras?: readonly PlannedExtra[];
   currency: string;
   due: { date: string | null; way: string } | null | undefined;
   start?: string | undefined;
@@ -130,6 +134,7 @@ export function DueRows({
       currency={currency}
       due={due}
       debt={debt}
+      extras={extras}
       start={start}
     />
   );

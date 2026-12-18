@@ -35,6 +35,7 @@ import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { HotelAmendById } from "@/features/new-booking/HotelAmend";
 import { FollowPay } from "@/features/new-booking/FollowPay";
+import { extrasOf } from "@/features/new-booking/planned-rows";
 import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
 import { PlanBlock } from "@/features/payments/PlanBlock";
 import { SupplierCollectPlan } from "@/features/payments/SupplierCollect";
@@ -464,6 +465,9 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
             due={b.customer_due}
             outstanding={b.outstanding}
             debt={readPlan(b.payment_plan)?.debt_left ?? 0}
+            extras={extrasOf([
+              { reservation_id: b.reservation_id, plan: readPlan(b.payment_plan) },
+            ])}
             currency={b.currency}
             canEdit
             onDone={refresh}

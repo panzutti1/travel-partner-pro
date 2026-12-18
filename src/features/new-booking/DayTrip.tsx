@@ -209,7 +209,9 @@ export function TripEditor({
                     onClick={() => setOpt(i, { per: v })}
                     className={cn(
                       "rounded px-2 py-1",
-                      o.per === v ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
+                      o.per === v
+                        ? "bg-primary-solid text-primary-foreground"
+                        : "text-muted-foreground",
                     )}
                   >
                     {l}
@@ -801,7 +803,9 @@ function PickSteps({
                   onClick={() => onPick({ ...pick, pickup: p.name })}
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-sm transition-colors",
-                    on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+                    on
+                      ? "border-primary bg-primary-solid text-primary-foreground"
+                      : "hover:bg-muted",
                   )}
                 >
                   {p.name ? (
@@ -1214,7 +1218,9 @@ export function TripExternal({
                   />
                 </label>
                 <label className="block">
-                  <Label>{t.mode === "person" ? "التكلفة علينا للفرد" : "التكلفة علينا للرحلة كلها"}</Label>
+                  <Label>
+                    {t.mode === "person" ? "التكلفة علينا للفرد" : "التكلفة علينا للرحلة كلها"}
+                  </Label>
                   <Input
                     inputMode="decimal"
                     dir="ltr"
@@ -1250,7 +1256,9 @@ export function TripExternal({
                       <b
                         className={cn(
                           "tabular-nums",
-                          t.sell < t.cost ? "text-destructive" : "text-emerald-700 dark:text-emerald-400",
+                          t.sell < t.cost
+                            ? "text-destructive"
+                            : "text-emerald-700 dark:text-emerald-400",
                         )}
                       >
                         {money(t.sell - t.cost)}

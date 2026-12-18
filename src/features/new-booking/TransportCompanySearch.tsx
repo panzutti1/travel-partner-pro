@@ -43,7 +43,9 @@ export function TransportCompanySearch({
   return (
     <div className="space-y-2">
       <label className="block">
-        <span className="mb-1 block text-xs text-[var(--t-text2)]">اسم شركة النقل — متسجلة أو جديدة</span>
+        <span className="mb-1 block text-xs text-[var(--t-text2)]">
+          اسم شركة النقل — متسجلة أو جديدة
+        </span>
         <span className="relative block">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--t-text2)]" />
           <Input
@@ -112,8 +114,8 @@ export function TransportCompanySearch({
           <p className="flex items-start gap-1.5 text-xs">
             <Bus className="mt-0.5 size-4 shrink-0 text-amber-500" />
             <span>
-              <b>شركة نقل جديدة</b> — هتتسجل عندنا كمورد نقل أول ما تحجز (خط سيرها «كل الخطوط»). باقي
-              بياناتها تكمّلها التعاقدات بعدين من صفحتها.
+              <b>شركة نقل جديدة</b> — هتتسجل عندنا كمورد نقل أول ما تحجز (خط سيرها «كل الخطوط»).
+              باقي بياناتها تكمّلها التعاقدات بعدين من صفحتها.
             </span>
           </p>
           <div className="grid gap-2 sm:grid-cols-2">

@@ -148,8 +148,14 @@ function FlightPicks({
               <span className="block truncate text-[14px] font-semibold text-[var(--fl-text)]">
                 {f.airline || "—"}
               </span>
-              <span dir="ltr" className="block text-end text-[13px] tabular-nums text-[var(--fl-text2)]">
-                {[f.flight_no, f.time ? `${f.time}${f.arrival_time ? ` → ${f.arrival_time}` : ""}` : ""]
+              <span
+                dir="ltr"
+                className="block text-end text-[13px] tabular-nums text-[var(--fl-text2)]"
+              >
+                {[
+                  f.flight_no,
+                  f.time ? `${f.time}${f.arrival_time ? ` → ${f.arrival_time}` : ""}` : "",
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
@@ -329,7 +335,10 @@ export function FlightBooking({
                             className="mt-0.5 flex items-center justify-end gap-1.5 truncate text-[13px] text-[var(--fl-text2)]"
                           >
                             <span className="truncate">{c.email}</span>
-                            <Mail className="size-4 shrink-0 text-[var(--fl-mint)]" strokeWidth={2} />
+                            <Mail
+                              className="size-4 shrink-0 text-[var(--fl-mint)]"
+                              strokeWidth={2}
+                            />
                           </p>
                         )}
                         {what.length > 0 && (
@@ -345,7 +354,10 @@ export function FlightBooking({
                       </div>
                       <span className="shrink-0" aria-hidden>
                         {on ? (
-                          <CheckCircle className="size-7 fill-[var(--fl-mint)] text-[var(--fl-card-on)]" strokeWidth={2} />
+                          <CheckCircle
+                            className="size-7 fill-[var(--fl-mint)] text-[var(--fl-card-on)]"
+                            strokeWidth={2}
+                          />
                         ) : (
                           <Circle className="size-7 text-[var(--fl-text2)]" strokeWidth={2} />
                         )}
@@ -355,7 +367,10 @@ export function FlightBooking({
                       <ul className="space-y-1 rounded-[14px] bg-[var(--fl-input)] px-3 py-2 text-[13px] text-[var(--fl-text2)]">
                         {fl.slice(0, 4).map((f, i) => (
                           <li key={i} className="flex items-center gap-1.5">
-                            <PlaneTakeoff className="size-4 shrink-0 text-[var(--fl-sky)]" strokeWidth={2} />
+                            <PlaneTakeoff
+                              className="size-4 shrink-0 text-[var(--fl-sky)]"
+                              strokeWidth={2}
+                            />
                             <span className="min-w-0 truncate">{flightText(f)}</span>
                             <span className="ms-auto shrink-0 text-[var(--fl-muted)]">
                               {daysText(f.days)}
@@ -377,10 +392,13 @@ export function FlightBooking({
                             FL_FOCUS,
                           )}
                         >
-                          <Phone className="size-5 text-[var(--fl-mint)]" strokeWidth={2} /> {c.phone}
+                          <Phone className="size-5 text-[var(--fl-mint)]" strokeWidth={2} />{" "}
+                          {c.phone}
                         </a>
                       ) : (
-                        <span className="flex-1 text-[13px] text-[var(--fl-muted)]">مفيش تليفون</span>
+                        <span className="flex-1 text-[13px] text-[var(--fl-muted)]">
+                          مفيش تليفون
+                        </span>
                       )}
                       <button
                         type="button"
@@ -414,7 +432,15 @@ export function FlightBooking({
               <span className={cn("grid size-7 place-items-center rounded-full", FL_BTN)}>
                 <Check className="size-4" strokeWidth={3} />
               </span>
-              الرحلة{picked ? <> مع <bdi>{picked.name}</bdi></> : ""}
+              الرحلة
+              {picked ? (
+                <>
+                  {" "}
+                  مع <bdi>{picked.name}</bdi>
+                </>
+              ) : (
+                ""
+              )}
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <div
@@ -726,7 +752,9 @@ export function FlightBooking({
                   </bdi>
                 </p>
                 {t.costN !== null && t.sellN !== null && t.sellN < t.costN && (
-                  <p className="text-[12px] font-semibold text-[var(--fl-req)]">البيع أقل من التكلفة</p>
+                  <p className="text-[12px] font-semibold text-[var(--fl-req)]">
+                    البيع أقل من التكلفة
+                  </p>
                 )}
               </div>
             </div>

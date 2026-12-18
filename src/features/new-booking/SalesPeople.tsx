@@ -97,8 +97,8 @@ export function SalesPeople({ soldBy, onSold }: { soldBy: string; onSold: (v: st
         </div>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
-        اللي بيعمل الحجز هو اللي جابه. لو سبت «باع» فاضي يتحسب ليك إنت كمان. اللي باع بيتحسبله الحجز في
-        مؤشراته وعمولته.
+        اللي بيعمل الحجز هو اللي جابه. لو سبت «باع» فاضي يتحسب ليك إنت كمان. اللي باع بيتحسبله الحجز
+        في مؤشراته وعمولته.
       </p>
     </section>
   );

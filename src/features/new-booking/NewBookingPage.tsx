@@ -129,6 +129,8 @@ import {
   useBookingMembers,
 } from "./FollowServices";
 import { CustomerLink } from "@/features/customers/CustomerLink";
+import { readPlan } from "@/features/payments/api";
+import { plannedLeft } from "./planned-rows";
 
 export type FollowBooking = { anchor: BookingDetail; onBack: () => void };
 
@@ -1457,13 +1459,21 @@ export function NewBookingPage({
 
 /** «متابعة الحجز»: the booking's services, money and payment date in the summary. */
 function FollowSummary({ members }: { members: readonly BookingDetail[] }) {
-  const by: Record<string, { due: number; paid: number; out: number }> = {};
+  const by: Record<
+    string,
+    { due: number; paid: number; out: number; extra: number; debt: number }
+  > = {};
   for (const m of members) {
     if (m.stage === "cancelled") continue;
-    const x = (by[m.currency] ??= { due: 0, paid: 0, out: 0 });
+    const x = (by[m.currency] ??= { due: 0, paid: 0, out: 0, extra: 0, debt: 0 });
     x.due += m.due;
     x.paid += m.paid;
     x.out += m.outstanding;
+    // what was planned above / below what is left (owner 2026-12-18: «المتبقي المبلغ كذا … ونوت … رصيد بالزيادة
+    // للعميل كذا، أو دين على العميل هيبقى كذا»)
+    const pl = readPlan(m.payment_plan);
+    x.extra += pl?.extra_left ?? 0;
+    x.debt = Math.max(x.debt, pl?.debt_left ?? 0);
   }
   const due = members.find((m) => m.customer_due?.date && m.outstanding > 0)?.customer_due;
   const today = members[0]?.today ?? "";
@@ -1509,10 +1519,22 @@ function FollowSummary({ members }: { members: readonly BookingDetail[] }) {
             <div className={cn("rounded-lg px-3 py-2", x.out > 0 ? "bg-bad/10" : "bg-muted/60")}>
               <dt className="text-xs text-muted-foreground">المتبقي</dt>
               <dd className={cn("font-semibold tabular-nums", x.out > 0 && "text-bad")}>
-                {formatMoney(Math.max(0, x.out), c)}
+                {formatMoney(plannedLeft(x.out, x.extra, x.debt).left, c)}
               </dd>
             </div>
           </dl>
+          {plannedLeft(x.out, x.extra, x.debt).extra > 0.005 && (
+            <p className="rounded-lg bg-good/10 px-3 py-2 text-xs text-good">
+              منها {formatMoney(plannedLeft(x.out, x.extra, x.debt).extra, c)} زيادة هتبقى رصيد
+              للعميل لما يدفعها
+            </p>
+          )}
+          {plannedLeft(x.out, x.extra, x.debt).debt > 0.005 && (
+            <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
+              منها {formatMoney(plannedLeft(x.out, x.extra, x.debt).debt, c)} دين على العميل من غير
+              ميعاد
+            </p>
+          )}
         </div>
       ))}
       {Object.values(by).some((x) => x.out > 0) && (

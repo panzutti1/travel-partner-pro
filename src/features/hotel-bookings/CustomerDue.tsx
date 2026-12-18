@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/features/operations/model";
 import { cn } from "@/lib/utils";
 import { CollectionDueEditor } from "@/features/new-booking/CollectionDueEditor";
+import type { PlannedExtra } from "@/features/new-booking/planned-rows";
 import { restWayLabel, type Installment } from "@/features/new-booking/payment";
 import { shortDay } from "@/features/new-booking/facts";
 import { installmentsQuery, type Installments } from "./api";
@@ -40,6 +41,7 @@ export function CustomerDue({
   onDone,
   start,
   debt = 0,
+  extras = [],
 }: {
   id: string;
   due: { date: string | null; way: string } | null | undefined;
@@ -50,6 +52,8 @@ export function CustomerDue({
   ids?: readonly string[];
   start?: string | undefined;
   debt?: number;
+  /** amounts planned above what is left (they become his balance when paid) */
+  extras?: readonly PlannedExtra[];
 }) {
   const [edit, setEdit] = useState(false);
   const q = useQuery(installmentsQuery(id));
@@ -64,6 +68,16 @@ export function CustomerDue({
         {debt > 0 && (
           <span className="text-xs text-warn">
             منها {formatMoney(debt, currency)} مديونية من غير ميعاد
+          </span>
+        )}
+        {extras.reduce((n, x) => n + x.amount, 0) > 0.005 && (
+          <span className="text-xs text-good">
+            +{" "}
+            {formatMoney(
+              extras.reduce((n, x) => n + x.amount, 0),
+              currency,
+            )}{" "}
+            زيادة هتبقى رصيد ليه لما يدفعها
           </span>
         )}
         {sched ? (
@@ -126,6 +140,7 @@ export function CustomerDue({
             currency={currency}
             due={due}
             debt={debt}
+            extras={extras}
             start={start}
             onDone={() => {
               setEdit(false);

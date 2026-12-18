@@ -1,6 +1,6 @@
 // «الخصم تحت حساب الضريبة» (owner 2026-11-30): mirrors of the server's maths for previews, and the notice's words.
 // The server (ops_private.wht_calc) is the only one that books money; these only show it.
-import { amountWords } from "@/features/documents/model";
+import { amountWords, numberWords } from "@/features/documents/model";
 
 export type WhtRate = 1 | 3 | 5;
 export const WHT_RATES: WhtRate[] = [1, 3, 5];
@@ -52,6 +52,7 @@ export type NoticeCompany = {
 export type WhtNotice = {
   id: string;
   no: string;
+  party_id?: string;
   scope: "booking" | "period";
   reservation_ref: string | null;
   date_from: string | null;
@@ -73,6 +74,8 @@ export type WhtNotice = {
 /** What a paper needs — a final notice or a preliminary one (not numbered, not booked). */
 export type NoticePaperData = {
   preliminary: boolean;
+  /** the supplier — lets the employee type his tax number on the notice when he has none */
+  partyId?: string | undefined;
   no: string;
   date: string;
   supplier: string;
@@ -86,7 +89,20 @@ export type NoticePaperData = {
   void: boolean;
 };
 
-const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const AR_MONTHS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
 /** 2026-11-11 → 2026/11/11 (as on the company's paper notices) */
 export const slashDate = (d: string) => d.slice(0, 10).replace(/-/g, "/");
 export function monthYear(d: string): string {
@@ -107,6 +123,7 @@ export function periodWords(from: string, to: string): string {
 export function noticeData(n: WhtNotice): NoticePaperData {
   return {
     preliminary: false,
+    partyId: n.party_id,
     no: n.no,
     date: n.issued_at.slice(0, 10),
     supplier: n.supplier_name,
@@ -118,13 +135,30 @@ export function noticeData(n: WhtNotice): NoticePaperData {
       n.scope === "booking"
         ? `عن الحجز رقم ${n.reservation_ref ?? ""}`
         : `عن ${periodWords(n.date_from ?? "", n.date_to ?? "")}`,
-    entries: (n.entries ?? []).map((e) => ({ ...e, gross: Number(e.gross), base: Number(e.base), amount: Number(e.amount) })),
+    entries: (n.entries ?? []).map((e) => ({
+      ...e,
+      gross: Number(e.gross),
+      base: Number(e.base),
+      amount: Number(e.amount),
+    })),
     void: n.status === "void",
   };
 }
 
 /** «فقط مائتان وستة وعشرون جنيه مصري وواحد وثلاثون قرش لا غير» — always from the same number as the figure */
 export const noticeWords = (amount: number) => amountWords(amount, "EGP");
+
+/** The notice's own wording (owner 2026-12-18, the company's paper): «فقط وقدره ألفان … جنيهاً و100/78 قرشاً لا غير».
+ *  The piasters are written as the paper writes them, «100/78» (left to right on the line); none → no piasters part. */
+export function noticeWordParts(amount: number): { pounds: string; piasters: string | null } {
+  const v = Math.abs(amount || 0);
+  const whole = Math.floor(v + 1e-9);
+  const pt = Math.round((v - whole) * 100);
+  return {
+    pounds: `فقط وقدره ${numberWords(whole)} جنيهاً`,
+    piasters: pt > 0 ? `100/${String(pt).padStart(2, "0")}` : null,
+  };
+}
 
 export const egp = (n: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -139,7 +173,10 @@ export function noticeMessage(d: NoticePaperData, company: string): string {
 }
 
 export const noticeFileName = (d: NoticePaperData) =>
-  `${d.preliminary ? "WHT-Notice-Draft" : `WHT-Notice-${d.no}`}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "-");
+  `${d.preliminary ? "WHT-Notice-Draft" : `WHT-Notice-${d.no}`}.pdf`.replace(
+    /[^A-Za-z0-9._-]+/g,
+    "-",
+  );
 
 /** what is missing on our side / the supplier's for a proper notice */
 export function noticeGaps(c: NoticeCompany, supplierTaxId: string): string[] {

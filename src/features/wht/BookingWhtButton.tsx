@@ -48,6 +48,7 @@ export function BookingWhtButton({ reservation, label = "إشعار خصم" }: {
     setOpen(false);
     setShow({
       preliminary: true,
+      partyId: w.supplier_id ?? undefined,
       no: "",
       date: today(),
       supplier: w.supplier ?? "",

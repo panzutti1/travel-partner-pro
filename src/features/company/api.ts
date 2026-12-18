@@ -36,6 +36,7 @@ export const DEFAULT_COMPANY: Company = {
   voucher_notes: "",
   invoice_notes: "",
   receipt_notes: "",
+  wht_notice: {},
   created_at: "",
   created_by: null,
   updated_at: "",
@@ -74,7 +75,7 @@ export const isDefaultBrand = (c: Company) => c.name === "Valley X" && !c.logo_p
 
 export type CompanyInput = Omit<
   Company,
-  "id" | "created_at" | "created_by" | "updated_at" | "updated_by"
+  "id" | "created_at" | "created_by" | "updated_at" | "updated_by" | "wht_notice"
 >;
 
 export async function saveCompany(input: CompanyInput): Promise<Company> {

@@ -2634,6 +2634,7 @@ export type Database = {
           voucher_notes: string
           website: string
           whatsapp: string
+          wht_notice: Json
         }
         ComputedFields: never
         Insert: {
@@ -2660,6 +2661,7 @@ export type Database = {
           voucher_notes?: string
           website?: string
           whatsapp?: string
+          wht_notice?: Json
         }
         Update: {
           address?: string
@@ -2685,6 +2687,7 @@ export type Database = {
           voucher_notes?: string
           website?: string
           whatsapp?: string
+          wht_notice?: Json
         }
         Relationships: []
       }
@@ -15242,6 +15245,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      wht_letterhead_save: { Args: { _p: Json }; Returns: Json }
+      wht_supplier_tax_id_fill: { Args: { _party: string; _tax_id: string }; Returns: Json }
       company_profile_save: {
         Args: { _p: Json }
         Returns: {
@@ -15268,6 +15273,7 @@ export type Database = {
           voucher_notes: string
           website: string
           whatsapp: string
+          wht_notice: Json
         }
         SetofOptions: {
           from: "*"

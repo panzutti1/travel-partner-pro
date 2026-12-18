@@ -23,6 +23,7 @@ import {
 } from "@/features/company/api";
 import { InvoiceSheet, VoucherSheet } from "@/features/documents/Sheets";
 import { SAMPLE_BOOKING } from "@/features/documents/sample";
+import { WhtLetterheadPanel } from "@/features/wht/LetterheadPanel";
 
 export const Route = createFileRoute("/_authenticated/company")({
   head: () => ({
@@ -42,7 +43,15 @@ const SWATCHES = ["#1F4A33", "#0E6B73", "#1D4ED8", "#7C3AED", "#B45309", "#B91C1
 const EMPTY_BANK: BankLine = { bank: "", holder: "", number: "", iban: "", currency: "EGP" };
 
 function toInput(c: Company): CompanyInput {
-  const { id: _i, created_at: _a, created_by: _b, updated_at: _c, updated_by: _d, ...rest } = c;
+  const {
+    id: _i,
+    created_at: _a,
+    created_by: _b,
+    updated_at: _c,
+    updated_by: _d,
+    wht_notice: _w,
+    ...rest
+  } = c;
   return rest;
 }
 
@@ -307,6 +316,8 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
               />
             </div>
           </Panel>
+
+          <WhtLetterheadPanel company={initial} canEdit={canEdit} />
 
           <Panel
             title="الحسابات البنكية (بتظهر على عرض السعر وبيان الحساب)"

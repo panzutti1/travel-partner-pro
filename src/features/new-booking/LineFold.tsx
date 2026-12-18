@@ -3,17 +3,7 @@
 // something is missing. Open = the full card with «اقفل» under it. A hotel's periods fold with their card.
 // The card stays mounted while folded (hidden), so nothing typed is lost and prices keep being worked out.
 import type { ReactNode } from "react";
-import {
-  BedDouble,
-  Bus,
-  ChevronDown,
-  ChevronUp,
-  FileCheck2,
-  Landmark,
-  Plane,
-  Sun,
-  Ticket,
-} from "lucide-react";
+import { BedDouble, Bus, ChevronDown, ChevronUp, FileCheck2, Landmark, Plane, Sun, Ticket } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { LineFacts } from "./facts";
 
@@ -75,9 +65,7 @@ export function LineFold({
                 </span>
               ) : null}
             </span>
-            {sub && (
-              <span className="mt-1 block truncate text-xs text-muted-foreground">{sub}</span>
-            )}
+            {sub && <span className="mt-1 block truncate text-xs text-muted-foreground">{sub}</span>}
           </span>
           {problem && (
             <span

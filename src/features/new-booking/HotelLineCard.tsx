@@ -64,8 +64,7 @@ import {
   dateAr,
   formatMoney,
   nights,
-  earliestBookDate,
-  todayIso,
+  earliestBookDate, todayIso,
 } from "@/features/operations/model";
 import { DraftGroupRooming } from "./DraftGroupRooming";
 import { DockedSheet } from "./rooming-dock";
@@ -284,9 +283,7 @@ export function HotelLineCard({
       if (target.rooms.length === 0) return;
       next = {
         ...target,
-        rooms: target.rooms.map((r, i) =>
-          i === target.rooms.length - 1 ? { ...r, qty: r.qty + 1 } : r,
-        ),
+        rooms: target.rooms.map((r, i) => (i === target.rooms.length - 1 ? { ...r, qty: r.qty + 1 } : r)),
       };
     }
     if (periods.length) onPeriodChange?.(next);
@@ -353,9 +350,7 @@ export function HotelLineCard({
         </div>
       )}
       {(line.type === "hotel" || line.type === "external_hotel") && (
-        <DockedSheet
-          title={line.type === "external_hotel" ? line.hotelName : (fallbackHotel?.name ?? "")}
-        >
+        <DockedSheet title={line.type === "external_hotel" ? line.hotelName : (fallbackHotel?.name ?? "")}>
           <SheetSection setHost={setHost} onAdd={addRoomToLast} />
         </DockedSheet>
       )}
@@ -646,9 +641,7 @@ function Chip({
       onClick={onClick}
       className={cn(
         "shrink-0 rounded-full border px-3 py-1 text-xs transition-colors",
-        on
-          ? "border-primary bg-primary-solid text-primary-foreground"
-          : "bg-card/60 hover:bg-muted",
+        on ? "border-primary bg-primary-solid text-primary-foreground" : "bg-card/60 hover:bg-muted",
       )}
     >
       {children}
@@ -1222,14 +1215,7 @@ function ContractedHotel({
   // a room changes type in the sheet: it leaves its type (later rooms move up) and joins the new one as its last room,
   // taking its names, notes and guests with it
   const retypeRoom = (slot: string, toType: string) => {
-    const res = retypeRoomIn(
-      line.rooms,
-      line.roomInfo ?? {},
-      line.assign,
-      slot,
-      toType,
-      line.roomNotes,
-    );
+    const res = retypeRoomIn(line.rooms, line.roomInfo ?? {}, line.assign, slot, toType, line.roomNotes);
     if (res) set(res);
   };
   // «+ غرفة» in the sheet: one more room of the last room's type (change its type from its own list)
@@ -1764,13 +1750,7 @@ function RoomDates({
           max={90}
           inputMode="numeric"
           aria-label="عدد الليالي"
-          value={
-            /^20\d\d-\d\d-\d\d$/.test(v.a) &&
-            /^20\d\d-\d\d-\d\d$/.test(v.b) &&
-            nights(v.a, v.b) >= 1
-              ? nights(v.a, v.b)
-              : ""
-          }
+          value={/^20\d\d-\d\d-\d\d$/.test(v.a) && /^20\d\d-\d\d-\d\d$/.test(v.b) && nights(v.a, v.b) >= 1 ? nights(v.a, v.b) : ""}
           onChange={(e) => {
             const n = Math.floor(Number(e.target.value));
             if (!Number.isFinite(n) || n < 1 || n > 90) return;
@@ -1832,17 +1812,17 @@ function SheetSection({
         </span>
       </button>
       <div className={cn("space-y-2", !open && "hidden")}>
-        <SheetSummary />
-        <RoomSheetTable
-          cols={ctx?.hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
-          labels={ctx?.hasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}
-        />
-        {show && onAdd && (
-          <Button type="button" size="sm" variant="outline" className="self-start" onClick={onAdd}>
-            <Plus className="size-4" /> غرفة
-          </Button>
-        )}
-        <div ref={setHost} className="flex flex-col gap-2" data-host />
+      <SheetSummary />
+      <RoomSheetTable
+        cols={ctx?.hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
+        labels={ctx?.hasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}
+      />
+      {show && onAdd && (
+        <Button type="button" size="sm" variant="outline" className="self-start" onClick={onAdd}>
+          <Plus className="size-4" /> غرفة
+        </Button>
+      )}
+      <div ref={setHost} className="flex flex-col gap-2" data-host />
       </div>
     </section>
   );

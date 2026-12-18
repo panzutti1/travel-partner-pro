@@ -17,6 +17,7 @@ import {
 } from "./collection-targets";
 import { installmentsProblem, planOf, type Installment } from "./payment";
 import { InstallmentsEditor } from "./Installments";
+import { withPlannedExtra, type PlannedExtra } from "./planned-rows";
 
 export function CollectionDueEditor({
   anchor,
@@ -24,6 +25,7 @@ export function CollectionDueEditor({
   currency,
   due,
   debt = 0,
+  extras = [],
   start,
   onDone,
 }: {
@@ -32,6 +34,8 @@ export function CollectionDueEditor({
   currency: string;
   due?: { date: string | null; way: string } | null | undefined;
   debt?: number;
+  /** amounts planned above what is left, kept apart on the plans: shown back on their rows (owner 2026-12-18) */
+  extras?: readonly PlannedExtra[];
   start?: string | undefined;
   onDone?: (() => void) | undefined;
 }) {
@@ -55,7 +59,7 @@ export function CollectionDueEditor({
         </Button>
       </div>
     );
-  const initial: Installment[] =
+  const saved: Installment[] =
     q.data?.items
       .filter((r) => r.left > 0.005)
       .map((r, i) => ({
@@ -75,13 +79,14 @@ export function CollectionDueEditor({
             }
           : {}),
       })) ?? [];
-  if (!initial.length)
-    initial.push({
+  if (!saved.length)
+    saved.push({
       key: 1,
       date: due?.date ?? "",
       amount: String(Math.max(owed - debt, 0)),
       way: (due?.way || "transfer") as Installment["way"],
     });
+  const initial = withPlannedExtra(saved, extras, options.data ?? [], due?.date ?? "");
   return (
     <CollectionDueForm
       key={JSON.stringify([initial, options.data?.[0]?.version, owed])}

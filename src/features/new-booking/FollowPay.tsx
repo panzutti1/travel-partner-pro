@@ -12,6 +12,7 @@ import { newKey } from "@/features/finance/model";
 import { hbKeys, type BookingDetail } from "@/features/hotel-bookings/api";
 import { readPlan } from "@/features/payments/api";
 import { ourShare } from "@/features/payments/SupplierCollectStrip";
+import { extrasOf } from "./planned-rows";
 import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
 import { useAuth } from "@/lib/auth";
 import { groupPay } from "./api";
@@ -50,6 +51,12 @@ export function FollowPay({
   const owed = Math.round((owedBy[currency] ?? 0) * 100) / 100;
   // the part of what is left that the hotel / supplier is planned to collect (owner 2026-12-18: paid to us
   // instead, it goes on the booking and comes off the supplier's part — like «المدفوعات»)
+  // what was planned above what is left (kept apart on the plans): shown back as typed (owner 2026-12-18)
+  const extras = extrasOf(
+    live
+      .filter((m) => m.currency === currency)
+      .map((m) => ({ reservation_id: m.reservation_id, plan: readPlan(m.payment_plan) })),
+  );
   const atSupplier =
     Math.round(
       live.filter((m) => m.currency === currency).reduce((n, m) => n + ourShare(m).atSupplier, 0) *
@@ -107,6 +114,7 @@ export function FollowPay({
           ids={ids}
           owed={owed}
           debt={Math.max(0, ...live.map((m) => readPlan(m.payment_plan)?.debt_left ?? 0))}
+          extras={extras}
           currency={currency}
           due={
             live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
@@ -128,6 +136,7 @@ export function FollowPay({
             anchor.customer_due
           }
           outstanding={owed}
+          extras={extras}
           currency={currency}
           canEdit={canPay}
           onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}

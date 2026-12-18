@@ -134,6 +134,7 @@ import {
   type ServiceKindKey,
 } from "./model";
 import { BalanceUse, PlanBlock } from "@/features/payments/PlanBlock";
+import { extrasOf } from "@/features/new-booking/planned-rows";
 import { CustomerDue } from "./CustomerDue";
 import { BookingSheet, SheetFilterBar, downloadCsv } from "./BookingSheet";
 import {
@@ -859,6 +860,7 @@ function BookingBody({
           due={b.customer_due}
           outstanding={b.outstanding}
           debt={readPlan(b.payment_plan)?.debt_left ?? 0}
+          extras={extrasOf([{ reservation_id: b.reservation_id, plan: readPlan(b.payment_plan) }])}
           currency={b.currency}
           canEdit={canPay}
           onDone={refresh}

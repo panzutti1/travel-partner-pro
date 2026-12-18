@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { Ban, Link2, Search, Send, Undo2, Unlink, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { isPartnerLoan } from "@/features/partner-loan/model";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -156,16 +157,22 @@ function AccountSelect({
   onChange,
   currency,
   exclude,
+  partnerLoan,
 }: {
   label: string;
   value: string;
   onChange: (id: string, currency: string) => void;
   currency?: string;
   exclude?: string;
+  /** show the partner-loan account («PL-…»): only where money may leave it / repay it, and only to a GM */
+  partnerLoan?: boolean;
 }) {
+  const { allows } = useAuth();
   const accounts = useQuery(activeAccountsQuery);
+  const showLoan = Boolean(partnerLoan) && allows("transfer_requests.approve");
   const list = (accounts.data ?? []).filter(
-    (a) => (!currency || a.currency === currency) && a.id !== exclude,
+    (a) =>
+      (!currency || a.currency === currency) && a.id !== exclude && (showLoan || !isPartnerLoan(a)),
   );
   return (
     <SelectField
@@ -185,7 +192,7 @@ function AccountSelect({
       <option value="">— اختر —</option>
       {list.map((a) => (
         <option key={a.id} value={a.id}>
-          {a.name} ({a.currency})
+          {a.name} ({a.currency}){isPartnerLoan(a) ? " — تمويل الشريك" : ""}
         </option>
       ))}
     </SelectField>
@@ -619,6 +626,11 @@ export function NewDocumentDialog({
                   : "من خزينة/حساب"
             }
             value={account}
+            partnerLoan={
+              kind === "account_transfer" ||
+              kind === "supplier_payment" ||
+              kind === "customer_refund"
+            }
             onChange={(id, cur) => {
               setAccount(id);
               if (cur && cur !== currency) {
@@ -633,6 +645,7 @@ export function NewDocumentDialog({
           <AccountSelect
             label="إلى حساب"
             value={toAccount}
+            partnerLoan
             onChange={(id) => setToAccount(id)}
             {...(account ? { currency, exclude: account } : {})}
           />
@@ -1247,6 +1260,7 @@ export function PostDraftDialog({
           label="من خزينة/حساب"
           value={account}
           currency={currency}
+          partnerLoan
           onChange={(a) => setAccount(a)}
         />
         <MethodSelect value={method.id} onChange={(mid, k) => setMethod({ id: mid, kind: k })} />

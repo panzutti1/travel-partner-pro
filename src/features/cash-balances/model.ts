@@ -2,6 +2,7 @@
 // cards, the account filters, CSV rows. Balances come only from `fin_cash_account_summary` (unchanged: confirmed
 // movements, a transfer finance hasn't confirmed is not counted); in / out per period from `fin_cash_period` (same rule).
 import type { AccountSummary, CashPeriod } from "@/features/finance/api";
+import { isPartnerLoan } from "@/features/partner-loan/model";
 
 export const KIND_WORD: Record<string, string> = {
   cashbox: "خزينة نقدية",
@@ -44,6 +45,8 @@ export function cardTotals(
   const add = (m: Record<string, number>, c: string, v: number) => (m[c] = r2((m[c] ?? 0) + v));
   for (const a of accounts) {
     if (isInternal(a) && !internal) continue;
+    // the partner's own money is never the company's cash (owner 2026-12-19)
+    if (isPartnerLoan(a)) continue;
     add(t.balance, a.currency, Number(a.balance));
     const p = period?.get(a.id);
     if (!p) continue;

@@ -86,6 +86,8 @@ import {
 } from "./model";
 import { ACCOUNT_CARD_CSS, AccountCard } from "./AccountCard";
 import { accountTheme } from "./account-theme";
+import { isPartnerLoan, partnerOwed } from "@/features/partner-loan/model";
+import { PartnerLoanPanel } from "@/features/partner-loan/PartnerLoanPanel";
 
 const SIZES = [10, 25, 50, 100];
 const FILTERS: AccountFilters = {
@@ -166,7 +168,9 @@ export function CashBoard({
   const filtered = JSON.stringify(f) !== JSON.stringify(FILTERS);
   const currencies = useMemo(() => [...new Set(list.map((a) => a.currency))], [list]);
   const selected =
-    list.find((a) => a.id === selectedId) ?? shown.find((a) => !isInternal(a)) ?? shown[0];
+    list.find((a) => a.id === selectedId) ??
+    shown.find((a) => !isInternal(a) && !isPartnerLoan(a)) ??
+    shown[0];
 
   useEffect(() => {
     if (!selectedId && selected) onSelect(selected.id);
@@ -182,7 +186,11 @@ export function CashBoard({
     { kind: "account_transfer", show: allows("cash_accounts.manage") },
     {
       kind: "opening_balance",
-      show: allows("cash_accounts.manage") && Number(selected?.movements ?? 0) === 0,
+      // a partner-loan account takes its opening debt from «تمويل الشركاء», never a plain opening balance
+      show:
+        allows("cash_accounts.manage") &&
+        Number(selected?.movements ?? 0) === 0 &&
+        !isPartnerLoan(selected),
     },
   ];
   const canAdd = kinds.some((k) => k.show);
@@ -447,6 +455,7 @@ export function CashBoard({
                 </button>
               </div>
             )}
+            <PartnerLoanPanel onOpen={onSelect} />
             {!accounts.data ? (
               <div className="cs-cards">
                 {Array.from({ length: 8 }, (_, i) => (
@@ -504,12 +513,23 @@ export function CashBoard({
                       <span className="txt">
                         <span className="nm">{a.name}</span>
                         <span className="kd">
-                          {KIND_WORD[a.kind] ?? a.kind}
+                          {isPartnerLoan(a)
+                            ? "تمويل الشريك · مش من فلوس الشركة"
+                            : (KIND_WORD[a.kind] ?? a.kind)}
                           {!a.is_active ? " · موقوف" : ""}
                         </span>
-                        <b className={cn("bal num", Number(a.balance) < 0 && "neg")}>
-                          {money(Number(a.balance), a.currency)}
-                        </b>
+                        {isPartnerLoan(a) ? (
+                          <b className="bal num">
+                            {money(partnerOwed(Number(a.balance)), a.currency)}
+                            <span className="block text-xs font-normal">
+                              {partnerOwed(Number(a.balance)) > 0 ? "مستحق للشريك" : "متسدد"}
+                            </span>
+                          </b>
+                        ) : (
+                          <b className={cn("bal num", Number(a.balance) < 0 && "neg")}>
+                            {money(Number(a.balance), a.currency)}
+                          </b>
+                        )}
                         {wait ? (
                           <span className="wait">
                             + {money(wait.amount, a.currency)} مستني تأكيد

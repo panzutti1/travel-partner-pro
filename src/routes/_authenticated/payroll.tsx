@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
+import { isPartnerLoan } from "@/features/partner-loan/model";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { ErrorBox, Loading, PageHeader, SelectField, TextField } from "@/components/app/ui";
@@ -98,7 +99,12 @@ function PayrollPage() {
   const staff = useQuery({ ...staffQuery, enabled: can });
   const cash = useQuery({ ...accountSummaryQuery, enabled: can });
   const boxes = ((cash.data ?? []) as unknown as CashRow[]).filter(
-    (a) => a.is_active && a.currency === "EGP" && !a.code.startsWith("NET-"),
+    (a) =>
+      a.is_active &&
+      a.currency === "EGP" &&
+      !a.code.startsWith("NET-") &&
+      // the partner-loan account pays salaries too, but only a GM may use it
+      (!isPartnerLoan(a) || allows("transfer_requests.approve")),
   );
   const [advanceFor, setAdvanceFor] = useState<string | null>(null);
 

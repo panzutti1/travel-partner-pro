@@ -48,6 +48,7 @@ import { CashReceiptDialog } from "@/features/cash-receipts/CashReceiptDialog";
 import { PAGE_SIZES, pageOfList, prevWindow } from "@/features/cash-receipts/model";
 import { Change, LOOK_CSS, money, moneyLines, pageButtons } from "@/features/cash-receipts/look";
 import { useAuth } from "@/lib/auth";
+import { isPartnerLoan } from "@/features/partner-loan/model";
 import { incomeKeys, incomeQuery, recordIncome } from "./api";
 import { incomeXlsx, printIncomeReport } from "./export";
 import {
@@ -89,27 +90,47 @@ export function OtherIncomePage({
 
   const q = useQuery({ ...incomeQuery(from, to), enabled: can });
   const prev = prevWindow(from, to);
-  const before = useQuery({ ...incomeQuery(prev?.from ?? "", prev?.to ?? ""), enabled: can && !!prev });
+  const before = useQuery({
+    ...incomeQuery(prev?.from ?? "", prev?.to ?? ""),
+    enabled: can && !!prev,
+  });
   // money that came into a cashbox has a printable cash receipt (same document id)
   const receipts = useQuery({ ...cashReceiptsQuery({ from, to }), enabled: can });
   const rows = q.data?.rows ?? [];
-  const items = useMemo(() => [...new Set(rows.map((r) => r.account))].filter(Boolean).sort((a, b) => a.localeCompare(b, "ar")), [rows]);
-  const boxes = useMemo(() => [...new Set(rows.map((r) => r.cash))].filter(Boolean).sort((a, b) => a.localeCompare(b, "ar")), [rows]);
-  const centers = useMemo(() => [...new Set(rows.map((r) => r.cost_center ?? ""))].filter(Boolean).sort(), [rows]);
+  const items = useMemo(
+    () =>
+      [...new Set(rows.map((r) => r.account))]
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, "ar")),
+    [rows],
+  );
+  const boxes = useMemo(
+    () =>
+      [...new Set(rows.map((r) => r.cash))]
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, "ar")),
+    [rows],
+  );
+  const centers = useMemo(
+    () => [...new Set(rows.map((r) => r.cost_center ?? ""))].filter(Boolean).sort(),
+    [rows],
+  );
   const list = useMemo(() => filterIncome(rows, f), [rows, f]);
   const k = incomeKpis(list);
   const kb = incomeKpis(filterIncome(before.data?.rows ?? [], f));
   const sorted = useMemo(() => sortIncome(list, sort), [list, sort]);
   const pg = pageOfList(sorted, page, size);
   const sel = picked ? (rows.find((r) => r.id === picked) ?? null) : null;
-  const paper = paperId ? (receipts.data ?? []).find((r) => r.id === paperId) ?? null : null;
+  const paper = paperId ? ((receipts.data ?? []).find((r) => r.id === paperId) ?? null) : null;
 
   const set = (patch: Partial<IncomeFilters>) => {
     setF({ ...f, ...patch });
     setPage(1);
   };
   const sortBy = (key: IncomeSort["key"]) => {
-    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }));
+    setSort((s) =>
+      s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" },
+    );
     setPage(1);
   };
   const refresh = () => {
@@ -135,7 +156,13 @@ export function OtherIncomePage({
   if (!can) return <NoAccess what="الإيرادات" />;
 
   const SortIcon = ({ k: key }: { k: IncomeSort["key"] }) =>
-    sort.key !== key ? <ArrowUpDown aria-hidden="true" /> : sort.dir === "asc" ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />;
+    sort.key !== key ? (
+      <ArrowUpDown aria-hidden="true" />
+    ) : sort.dir === "asc" ? (
+      <ArrowUp aria-hidden="true" />
+    ) : (
+      <ArrowDown aria-hidden="true" />
+    );
   const hasReceipt = (r: IncomeRow) => (receipts.data ?? []).some((x) => x.id === r.id);
 
   return (
@@ -172,7 +199,12 @@ export function OtherIncomePage({
               >
                 <Printer /> طباعة التقرير
               </button>
-              <button type="button" className="vxcr-btn" disabled={!sorted.length || busy} onClick={excel}>
+              <button
+                type="button"
+                className="vxcr-btn"
+                disabled={!sorted.length || busy}
+                onClick={excel}
+              >
                 {busy ? <Loader2 className="animate-spin" /> : <Download />} تصدير Excel
               </button>
               {q.data?.can_manage && (
@@ -187,7 +219,9 @@ export function OtherIncomePage({
             <div className="vxcr-kpi main">
               <div className="h">
                 إجمالي الإيرادات خلال الفترة
-                <span className="ic"><Wallet aria-hidden="true" /></span>
+                <span className="ic">
+                  <Wallet aria-hidden="true" />
+                </span>
               </div>
               <div className="v">{moneyLines(k.total)}</div>
               <Change now={k.total.EGP ?? 0} before={kb.total.EGP} />
@@ -195,7 +229,9 @@ export function OtherIncomePage({
             <div className="vxcr-kpi">
               <div className="h">
                 عدد السندات
-                <span className="ic"><Layers aria-hidden="true" /></span>
+                <span className="ic">
+                  <Layers aria-hidden="true" />
+                </span>
               </div>
               <div className="v num">{k.count}</div>
               <Change now={k.count} before={kb.count} />
@@ -203,7 +239,9 @@ export function OtherIncomePage({
             <div className="vxcr-kpi">
               <div className="h">
                 متوسط قيمة السند
-                <span className="ic"><BarChart3 aria-hidden="true" /></span>
+                <span className="ic">
+                  <BarChart3 aria-hidden="true" />
+                </span>
               </div>
               <div className="v">{moneyLines(k.avg)}</div>
               <Change now={k.avg.EGP ?? 0} before={kb.avg.EGP} />
@@ -211,9 +249,17 @@ export function OtherIncomePage({
             <div className="vxcr-kpi">
               <div className="h">
                 أكبر بند
-                <span className="ic"><Tag aria-hidden="true" /></span>
+                <span className="ic">
+                  <Tag aria-hidden="true" />
+                </span>
               </div>
-              <div className="v">{k.top ? <span className="num">{money(k.top.amount, "EGP")}</span> : <span className="num">—</span>}</div>
+              <div className="v">
+                {k.top ? (
+                  <span className="num">{money(k.top.amount, "EGP")}</span>
+                ) : (
+                  <span className="num">—</span>
+                )}
+              </div>
               <span className="s">
                 {k.top ? (
                   <>
@@ -231,14 +277,26 @@ export function OtherIncomePage({
               من
               <span className="vxcr-in">
                 <CalendarDays aria-hidden="true" />
-                <input type="date" value={from} max={to} onChange={(e) => (onPeriod(e.target.value, to), setPage(1))} dir="ltr" />
+                <input
+                  type="date"
+                  value={from}
+                  max={to}
+                  onChange={(e) => (onPeriod(e.target.value, to), setPage(1))}
+                  dir="ltr"
+                />
               </span>
             </label>
             <label className="vxcr-f">
               إلى
               <span className="vxcr-in">
                 <CalendarDays aria-hidden="true" />
-                <input type="date" value={to} min={from} onChange={(e) => (onPeriod(from, e.target.value), setPage(1))} dir="ltr" />
+                <input
+                  type="date"
+                  value={to}
+                  min={from}
+                  onChange={(e) => (onPeriod(from, e.target.value), setPage(1))}
+                  dir="ltr"
+                />
               </span>
             </label>
             <label className="vxcr-f">
@@ -248,7 +306,9 @@ export function OtherIncomePage({
                 <select value={f.item} onChange={(e) => set({ item: e.target.value })}>
                   <option value="">كل البنود</option>
                   {items.map((a) => (
-                    <option key={a} value={a}>{a}</option>
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
                   ))}
                 </select>
               </span>
@@ -260,7 +320,9 @@ export function OtherIncomePage({
                 <select value={f.cash} onChange={(e) => set({ cash: e.target.value })}>
                   <option value="">كل الخزن والحسابات</option>
                   {boxes.map((a) => (
-                    <option key={a} value={a}>{a}</option>
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
                   ))}
                 </select>
               </span>
@@ -269,17 +331,30 @@ export function OtherIncomePage({
               رقم السند
               <span className="vxcr-in" style={{ width: 160 }}>
                 <Search aria-hidden="true" />
-                <input value={f.ref} onChange={(e) => set({ ref: e.target.value })} placeholder="رقم السند…" />
+                <input
+                  value={f.ref}
+                  onChange={(e) => set({ ref: e.target.value })}
+                  placeholder="رقم السند…"
+                />
               </span>
             </label>
-            <button type="button" className="vxcr-btn vxcr-more" onClick={() => setAdv((v) => !v)} aria-expanded={adv}>
+            <button
+              type="button"
+              className="vxcr-btn vxcr-more"
+              onClick={() => setAdv((v) => !v)}
+              aria-expanded={adv}
+            >
               <SlidersHorizontal /> فلاتر أكتر{active(f) ? ` (${active(f)})` : ""}
             </button>
             <label className={`vxcr-f vxcr-adv ${adv ? "open" : ""}`}>
               من مين
               <span className="vxcr-in" style={{ width: 180 }}>
                 <User aria-hidden="true" />
-                <input value={f.payer} onChange={(e) => set({ payer: e.target.value })} placeholder="الاسم أو البيان…" />
+                <input
+                  value={f.payer}
+                  onChange={(e) => set({ payer: e.target.value })}
+                  placeholder="الاسم أو البيان…"
+                />
               </span>
             </label>
             {centers.length > 0 && (
@@ -290,13 +365,20 @@ export function OtherIncomePage({
                   <select value={f.center} onChange={(e) => set({ center: e.target.value })}>
                     <option value="">الكل</option>
                     {centers.map((c) => (
-                      <option key={c} value={c}>{c}</option>
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
                     ))}
                   </select>
                 </span>
               </label>
             )}
-            <button type="button" className="vxcr-btn ms-auto" disabled={!active(f)} onClick={() => (setF(NO_INCOME_FILTERS), setPage(1))}>
+            <button
+              type="button"
+              className="vxcr-btn ms-auto"
+              disabled={!active(f)}
+              onClick={() => (setF(NO_INCOME_FILTERS), setPage(1))}
+            >
               <FilterX /> مسح الفلاتر
             </button>
           </section>
@@ -306,7 +388,8 @@ export function OtherIncomePage({
               <b>
                 <FileText aria-hidden="true" /> قائمة الإيرادات{" "}
                 <small>
-                  (<span className="num">{sorted.length}</span> سند{k.cancelled ? ` · منهم ${k.cancelled} ملغي` : ""})
+                  (<span className="num">{sorted.length}</span> سند
+                  {k.cancelled ? ` · منهم ${k.cancelled} ملغي` : ""})
                 </small>
               </b>
             </div>
@@ -321,7 +404,9 @@ export function OtherIncomePage({
               </div>
             ) : sorted.length === 0 ? (
               <div className="vxcr-empty">
-                {rows.length ? "مفيش إيرادات بالفلاتر دي — غيّرها أو امسحها." : "مفيش إيرادات في الفترة دي."}
+                {rows.length
+                  ? "مفيش إيرادات بالفلاتر دي — غيّرها أو امسحها."
+                  : "مفيش إيرادات في الفترة دي."}
               </div>
             ) : (
               <>
@@ -331,17 +416,23 @@ export function OtherIncomePage({
                       <tr>
                         <th scope="col">#</th>
                         <th scope="col">
-                          <button type="button" onClick={() => sortBy("date")}>التاريخ <SortIcon k="date" /></button>
+                          <button type="button" onClick={() => sortBy("date")}>
+                            التاريخ <SortIcon k="date" />
+                          </button>
                         </th>
                         <th scope="col">
-                          <button type="button" onClick={() => sortBy("ref")}>رقم السند <SortIcon k="ref" /></button>
+                          <button type="button" onClick={() => sortBy("ref")}>
+                            رقم السند <SortIcon k="ref" />
+                          </button>
                         </th>
                         <th scope="col">البند</th>
                         <th scope="col">من مين</th>
                         <th scope="col">البيان</th>
                         <th scope="col">دخل على</th>
                         <th scope="col">
-                          <button type="button" onClick={() => sortBy("amount")}>المبلغ <SortIcon k="amount" /></button>
+                          <button type="button" onClick={() => sortBy("amount")}>
+                            المبلغ <SortIcon k="amount" />
+                          </button>
                         </th>
                         <th scope="col">الإجراءات</th>
                       </tr>
@@ -350,7 +441,12 @@ export function OtherIncomePage({
                       {pg.rows.map((r, i) => {
                         const why = incomeWhy(r);
                         return (
-                          <tr key={r.id} aria-selected={picked === r.id} className={r.status === "reversed" ? "rev" : ""} onClick={() => setPicked(r.id)}>
+                          <tr
+                            key={r.id}
+                            aria-selected={picked === r.id}
+                            className={r.status === "reversed" ? "rev" : ""}
+                            onClick={() => setPicked(r.id)}
+                          >
                             <td className="num">{pg.start + i + 1}</td>
                             <td className="whitespace-nowrap">{dateAr(r.date)}</td>
                             <td>
@@ -364,12 +460,21 @@ export function OtherIncomePage({
                             </td>
                             <td>{r.payer || "—"}</td>
                             <td>
-                              <span className="cut" title={why}>{why}</span>
+                              <span className="cut" title={why}>
+                                {why}
+                              </span>
                             </td>
-                            <td className="muted" style={{ fontSize: 12.5 }}>{r.cash}</td>
+                            <td className="muted" style={{ fontSize: 12.5 }}>
+                              {r.cash}
+                            </td>
                             <td className="amt num">{money(r.amount, r.currency)}</td>
                             <td>
-                              <button type="button" className="vxcr-dot" aria-label={`تفاصيل السند ${r.ref}`} onClick={(e) => (e.stopPropagation(), setPicked(r.id))}>
+                              <button
+                                type="button"
+                                className="vxcr-dot"
+                                aria-label={`تفاصيل السند ${r.ref}`}
+                                onClick={(e) => (e.stopPropagation(), setPicked(r.id))}
+                              >
                                 ⋯
                               </button>
                             </td>
@@ -381,14 +486,23 @@ export function OtherIncomePage({
                 </div>
                 <div className="vxcr-cards">
                   {pg.rows.map((r) => (
-                    <button key={r.id} type="button" className="vxcr-mc" onClick={() => setPicked(r.id)}>
+                    <button
+                      key={r.id}
+                      type="button"
+                      className="vxcr-mc"
+                      onClick={() => setPicked(r.id)}
+                    >
                       <span className="r1">
-                        <span style={{ color: "var(--c-acc)", fontWeight: 800 }} className="num">{r.ref}</span>
+                        <span style={{ color: "var(--c-acc)", fontWeight: 800 }} className="num">
+                          {r.ref}
+                        </span>
                         <b className="num">{money(r.amount, r.currency)}</b>
                       </span>
                       <span className="r1">
                         <span>{r.account}</span>
-                        <span style={{ color: "var(--c-tx2)", fontSize: 12 }}>{dateAr(r.date)}</span>
+                        <span style={{ color: "var(--c-tx2)", fontSize: 12 }}>
+                          {dateAr(r.date)}
+                        </span>
                       </span>
                       {r.status === "reversed" && <span className="vxcr-chip bad">ملغي</span>}
                     </button>
@@ -396,32 +510,58 @@ export function OtherIncomePage({
                 </div>
                 <div className="vxcr-foot">
                   <span className="text-sm">
-                    إجمالي <span className="num">{sorted.length}</span> سند · صفحة <span className="num">{pg.page}</span> من{" "}
+                    إجمالي <span className="num">{sorted.length}</span> سند · صفحة{" "}
+                    <span className="num">{pg.page}</span> من{" "}
                     <span className="num">{pg.pages}</span>
                   </span>
                   <nav className="vxcr-pages" aria-label="الصفحات">
-                    <button type="button" className="vxcr-pg" aria-label="الصفحة اللي قبل" disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)}>
+                    <button
+                      type="button"
+                      className="vxcr-pg"
+                      aria-label="الصفحة اللي قبل"
+                      disabled={pg.page <= 1}
+                      onClick={() => setPage(pg.page - 1)}
+                    >
                       <ChevronRight className="size-4" />
                     </button>
                     {pageButtons(pg.page, pg.pages).map((p, i) =>
                       p === 0 ? (
-                        <span key={`gap${i}`} className="px-1">…</span>
+                        <span key={`gap${i}`} className="px-1">
+                          …
+                        </span>
                       ) : (
-                        <button key={p} type="button" className="vxcr-pg num" aria-current={p === pg.page ? "page" : undefined} onClick={() => setPage(p)}>
+                        <button
+                          key={p}
+                          type="button"
+                          className="vxcr-pg num"
+                          aria-current={p === pg.page ? "page" : undefined}
+                          onClick={() => setPage(p)}
+                        >
                           {p}
                         </button>
                       ),
                     )}
-                    <button type="button" className="vxcr-pg" aria-label="الصفحة اللي بعد" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}>
+                    <button
+                      type="button"
+                      className="vxcr-pg"
+                      aria-label="الصفحة اللي بعد"
+                      disabled={pg.page >= pg.pages}
+                      onClick={() => setPage(pg.page + 1)}
+                    >
                       <ChevronLeft className="size-4" />
                     </button>
                   </nav>
                   <label className="flex items-center gap-2 text-sm">
                     لكل صفحة
                     <span className="vxcr-in" style={{ width: 84 }}>
-                      <select value={size} onChange={(e) => (setSize(Number(e.target.value)), setPage(1))}>
+                      <select
+                        value={size}
+                        onChange={(e) => (setSize(Number(e.target.value)), setPage(1))}
+                      >
                         {PAGE_SIZES.map((n) => (
-                          <option key={n} value={n}>{n}</option>
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
                         ))}
                       </select>
                     </span>
@@ -430,7 +570,9 @@ export function OtherIncomePage({
               </>
             )}
           </section>
-          <p style={{ fontSize: 12, color: "var(--c-tx2)" }}>لإلغاء إيراد اتسجل غلط: اعكس السند من «سندات القبض والصرف».</p>
+          <p style={{ fontSize: 12, color: "var(--c-tx2)" }}>
+            لإلغاء إيراد اتسجل غلط: اعكس السند من «سندات القبض والصرف».
+          </p>
         </div>
       </div>
       {paper && <CashReceiptDialog r={paper} onClose={() => setPaperId(null)} />}
@@ -439,7 +581,17 @@ export function OtherIncomePage({
   );
 }
 
-function IncomePanel({ r, receipt, onClose, onPaper }: { r: IncomeRow; receipt: boolean; onClose: () => void; onPaper: () => void }) {
+function IncomePanel({
+  r,
+  receipt,
+  onClose,
+  onPaper,
+}: {
+  r: IncomeRow;
+  receipt: boolean;
+  onClose: () => void;
+  onPaper: () => void;
+}) {
   const live = r.status === "posted";
   return (
     <aside className="vxcr-panel" aria-label={`تفاصيل السند ${r.ref}`}>
@@ -453,8 +605,12 @@ function IncomePanel({ r, receipt, onClose, onPaper }: { r: IncomeRow; receipt: 
         <div className="flex items-center gap-2">
           <FileText className="size-8" style={{ color: "var(--c-acc)" }} aria-hidden="true" />
           <div>
-            <b className="num" style={{ fontSize: 17 }}>{r.ref}</b>
-            <div style={{ fontSize: 12, color: "var(--c-tx2)" }}>سند إيراد{r.asset ? " · بيع أصل" : ""}</div>
+            <b className="num" style={{ fontSize: 17 }}>
+              {r.ref}
+            </b>
+            <div style={{ fontSize: 12, color: "var(--c-tx2)" }}>
+              سند إيراد{r.asset ? " · بيع أصل" : ""}
+            </div>
           </div>
         </div>
         <span className={`vxcr-chip ${live ? "ok" : "bad"}`}>
@@ -465,31 +621,51 @@ function IncomePanel({ r, receipt, onClose, onPaper }: { r: IncomeRow; receipt: 
       <div className="vxcr-box flex items-center justify-between">
         <div>
           <div style={{ fontSize: 12.5, color: "var(--c-tx2)" }}>قيمة الإيراد</div>
-          <b className="num" style={{ fontSize: 24 }}>{money(r.amount, r.currency)}</b>
+          <b className="num" style={{ fontSize: 24 }}>
+            {money(r.amount, r.currency)}
+          </b>
         </div>
         <Wallet className="size-9" style={{ color: "var(--c-acc)" }} aria-hidden="true" />
       </div>
       <div className="vxcr-sec">
-        <h4><FileText aria-hidden="true" /> بيانات السند</h4>
+        <h4>
+          <FileText aria-hidden="true" /> بيانات السند
+        </h4>
         <dl className="vxcr-kv">
-          <dt><Hash aria-hidden="true" /> رقم السند</dt>
+          <dt>
+            <Hash aria-hidden="true" /> رقم السند
+          </dt>
           <dd className="num">{r.ref}</dd>
-          <dt><CalendarDays aria-hidden="true" /> التاريخ</dt>
+          <dt>
+            <CalendarDays aria-hidden="true" /> التاريخ
+          </dt>
           <dd>{dateAr(r.date)}</dd>
-          <dt><Tag aria-hidden="true" /> البند</dt>
+          <dt>
+            <Tag aria-hidden="true" /> البند
+          </dt>
           <dd>{r.account}</dd>
-          <dt><User aria-hidden="true" /> من مين</dt>
+          <dt>
+            <User aria-hidden="true" /> من مين
+          </dt>
           <dd>{r.payer || "—"}</dd>
-          <dt><FileText aria-hidden="true" /> البيان</dt>
+          <dt>
+            <FileText aria-hidden="true" /> البيان
+          </dt>
           <dd>{incomeWhy(r)}</dd>
         </dl>
       </div>
       <div className="vxcr-sec">
-        <h4><Wallet aria-hidden="true" /> التفاصيل المالية</h4>
+        <h4>
+          <Wallet aria-hidden="true" /> التفاصيل المالية
+        </h4>
         <dl className="vxcr-kv">
-          <dt><Vault aria-hidden="true" /> دخل على</dt>
+          <dt>
+            <Vault aria-hidden="true" /> دخل على
+          </dt>
           <dd>{r.cash || "—"}</dd>
-          <dt><Landmark aria-hidden="true" /> مركز التكلفة</dt>
+          <dt>
+            <Landmark aria-hidden="true" /> مركز التكلفة
+          </dt>
           <dd>{r.cost_center || "—"}</dd>
           {r.asset && (
             <>
@@ -537,7 +713,7 @@ function AddDialog({ data, onClose }: { data: IncomeList; onClose: () => void })
   const qc = useQueryClient();
   const cash = useQuery(accountSummaryQuery);
   const boxes = ((cash.data ?? []) as unknown as CashRow[]).filter(
-    (a) => a.is_active && !a.code.startsWith("NET-"),
+    (a) => a.is_active && !a.code.startsWith("NET-") && !isPartnerLoan(a),
   );
   const [key] = useState(newKey);
   const [account, setAccount] = useState(data.accounts.find((a) => a.code === "4900")?.id ?? "");

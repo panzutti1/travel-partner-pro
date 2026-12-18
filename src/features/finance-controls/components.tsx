@@ -15,6 +15,8 @@ import { FormError } from "@/features/master-data/components";
 import { ActionDialog } from "@/features/operations/components";
 import { PartyPicker, type PickedParty } from "@/features/finance/components";
 import { activeAccountsQuery } from "@/features/finance/api";
+import { isPartnerLoan } from "@/features/partner-loan/model";
+import { useAuth } from "@/lib/auth";
 import { dateAr } from "@/features/operations/model";
 import { newKey, todayCairo } from "@/features/finance/model";
 import { Amount } from "@/features/ledger/components";
@@ -207,21 +209,32 @@ function CashSelect({
   value,
   onChange,
   banksOnly,
+  partnerLoan,
 }: {
   value: string;
   onChange: (v: string) => void;
   banksOnly?: boolean;
+  /** the partner-loan account («PL-…») may pay this — shown to a GM only */
+  partnerLoan?: boolean;
 }) {
+  const { allows } = useAuth();
+  const showLoan = Boolean(partnerLoan) && allows("transfer_requests.approve");
   const accs = useQuery(activeAccountsQuery);
   return (
     <Field label={banksOnly ? "حساب البنك" : "اتدفع من"}>
       <NativeSelect value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">— اختار —</option>
         {(accs.data ?? [])
-          .filter((a) => (banksOnly ? a.kind !== "cashbox" : true) && !a.code.startsWith("NET-"))
+          .filter(
+            (a) =>
+              (banksOnly ? a.kind !== "cashbox" : true) &&
+              !a.code.startsWith("NET-") &&
+              (showLoan || !isPartnerLoan(a)),
+          )
           .map((a) => (
             <option key={a.id} value={a.id}>
               {a.name} · {a.currency}
+              {isPartnerLoan(a) ? " — تمويل الشريك (دين على الشركة)" : ""}
             </option>
           ))}
       </NativeSelect>
@@ -311,7 +324,7 @@ export function ExpenseDialog({
           max={todayCairo()}
           onChange={(e) => setDate(e.target.value)}
         />
-        <CashSelect value={cash} onChange={setCash} />
+        <CashSelect value={cash} onChange={setCash} partnerLoan />
         <TextField
           label="اتدفع لمين"
           value={payee}

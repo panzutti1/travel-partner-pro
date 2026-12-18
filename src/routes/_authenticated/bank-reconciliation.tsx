@@ -5,6 +5,7 @@ import { FileUp, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
+import { isPartnerLoan } from "@/features/partner-loan/model";
 import { Button } from "@/components/ui/button";
 import { ErrorBox, Field, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
@@ -73,7 +74,9 @@ function BankPage() {
   const navigate = Route.useNavigate();
   const tab: Tab = s.tab ?? "open";
   const accs = useQuery({ ...activeAccountsQuery, enabled: can });
-  const banks = (accs.data ?? []).filter((a) => a.kind !== "cashbox" && !a.code.startsWith("NET-"));
+  const banks = (accs.data ?? []).filter(
+    (a) => a.kind !== "cashbox" && !a.code.startsWith("NET-") && !isPartnerLoan(a),
+  );
   const account = s.account ?? banks[0]?.id ?? "";
   const data = useQuery({ ...bankQuery(account), enabled: can && Boolean(account) });
   const ledgerAccounts = useQuery({ ...accountsQuery("", "EGP"), enabled: can });

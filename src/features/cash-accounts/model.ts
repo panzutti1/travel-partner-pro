@@ -1,6 +1,7 @@
 // Pure helpers of «الخزن والحسابات» (owner 2026-12-05): filters and the four cards.
 import type { CashAccount } from "@/features/master-data/api";
 import { CASH_ACCOUNT_KINDS } from "@/features/master-data/model";
+import { isPartnerLoan } from "@/features/partner-loan/model";
 
 export const KIND_WORD: Record<string, string> = { ...CASH_ACCOUNT_KINDS };
 
@@ -77,7 +78,8 @@ export function accountCards<T extends Row & { id: string }>(
   rows: T[],
   balances: Map<string, number>,
 ) {
-  const real = rows.filter((a) => !isInternal(a));
+  // NET-… and the partner-loan account («PL-…», the partner's own money) are not company cash
+  const real = rows.filter((a) => !isInternal(a) && !isPartnerLoan(a));
   const live = real.filter((a) => a.is_active);
   const banks = live.filter((a) => a.kind === "bank");
   const total: Record<string, number> = {};

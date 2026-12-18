@@ -153,7 +153,7 @@ export function accountRail(
   const kindOf = (k: string): RailAccount["kind"] =>
     k === "wallet" ? "wallet" : k === "cashbox" ? "cashbox" : "bank";
   for (const a of accounts)
-    if (!a.code.startsWith("NET-") && a.kind !== "cashbox")
+    if (!a.code.startsWith("NET-") && !a.code.startsWith("PL-") && a.kind !== "cashbox")
       by.set(a.name, { name: a.name, kind: kindOf(a.kind), pending: 0, value: {} });
   const known = new Map(accounts.map((a) => [a.name, kindOf(a.kind)]));
   for (const x of items) {

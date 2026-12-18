@@ -1,5 +1,5 @@
 -- Rollback-only, on the live bookings of 2026-12-18 (pick other ones if these moved on). Run AFTER the text of
--- migration 20261218160000_group_pay_into_supplier_part in the same transaction. Nothing is committed: the last
+-- migration 20261218155443_group_pay_into_supplier_part in the same transaction. Nothing is committed: the last
 -- statement raises with the results, and the sequences are put back before it (setval is not transactional).
 --   A «الدفع» = what is left on a booking whose rest is planned at the hotel          (R26-00024: 12,850 at the hotel)
 --   B «الدفع» = our share + 2,000 → 2,000 come off the hotel part, nothing extra    (R26-00024)

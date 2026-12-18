@@ -11,6 +11,7 @@ import { formatMoney } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
 import { hbKeys, type BookingDetail } from "@/features/hotel-bookings/api";
 import { readPlan } from "@/features/payments/api";
+import { ourShare } from "@/features/payments/SupplierCollectStrip";
 import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
 import { useAuth } from "@/lib/auth";
 import { groupPay } from "./api";
@@ -47,6 +48,13 @@ export function FollowPay({
   // the currency still owed first (a booking is almost always one currency)
   const currency = Object.entries(owedBy).sort((a, b) => b[1] - a[1])[0]?.[0] ?? anchor.currency;
   const owed = Math.round((owedBy[currency] ?? 0) * 100) / 100;
+  // the part of what is left that the hotel / supplier is planned to collect (owner 2026-12-18: paid to us
+  // instead, it goes on the booking and comes off the supplier's part — like «المدفوعات»)
+  const atSupplier =
+    Math.round(
+      live.filter((m) => m.currency === currency).reduce((n, m) => n + ourShare(m).atSupplier, 0) *
+        100,
+    ) / 100;
   const [pay, setPay] = useState<PayState>(() => ({ ...emptyPay(), now: true }));
   const [key, setKey] = useState(newKey);
   const [error, setError] = useState("");
@@ -60,12 +68,20 @@ export function FollowPay({
       return groupPay(key, anchor.reservation_id, group);
     },
     onSuccess: (r) => {
-      const rec = (r as { receipts?: { extra?: number }[] } | null)?.receipts ?? [];
+      const rec =
+        (r as { receipts?: { extra?: number; supplier_part?: number }[] } | null)?.receipts ?? [];
       const extra = rec.reduce((n, x) => n + Number(x.extra ?? 0), 0);
-      toast.success(
+      const fromSupplier = rec.reduce((n, x) => n + Number(x.supplier_part ?? 0), 0);
+      const parts = [
+        fromSupplier > 0.005
+          ? `${formatMoney(fromSupplier, currency)} اتشالت من اللي كان هيتدفع عند المورد`
+          : "",
         extra > 0.005
-          ? `اتسجلت الدفعة — ${formatMoney(extra, currency)} زيادة اتحطت رصيد لـ${anchor.customer.name}`
-          : "اتسجلت الدفعة على الحجز",
+          ? `${formatMoney(extra, currency)} زيادة اتحطت رصيد لـ${anchor.customer.name}`
+          : "",
+      ].filter(Boolean);
+      toast.success(
+        parts.length ? `اتسجلت الدفعة — ${parts.join(" · ")}` : "اتسجلت الدفعة على الحجز",
       );
       setPay({ ...emptyPay(), now: true });
       setKey(newKey());
@@ -173,6 +189,15 @@ export function FollowPay({
               <span className="text-xs text-muted-foreground">⟵ {problem}</span>
             )}
           </div>
+          {atSupplier > 0 && Math.min(s.now, owed) - (owed - atSupplier) > 0.05 && (
+            <p className="rounded-lg border border-warn/50 bg-warn/15 p-3 text-sm">
+              المبلغ ده أكتر من اللي علينا نحصّله ({formatMoney(owed - atSupplier, currency)}) بـ{" "}
+              <b className="tabular-nums">
+                {formatMoney(Math.min(s.now, owed) - (owed - atSupplier), currency)}
+              </b>{" "}
+              — هيتسجل إنه اتدفع لينا ويتشال من اللي متفق يتدفع عند المورد.
+            </p>
+          )}
           {overpaid(s.now, owed) > 0 && (
             <p className="rounded-lg border border-warn/50 bg-warn/15 p-3 text-sm font-medium">
               ⚠ المبلغ ده أكبر من الباقي على الحجز ({formatMoney(owed, currency)}) — فيه{" "}

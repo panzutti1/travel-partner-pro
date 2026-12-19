@@ -92,6 +92,24 @@ describe("bookings workspace model", () => {
       outstanding: 999,
     });
     expect(moneyOf([a, b, c])).toEqual({ EGP: { due: 1300, paid: 700, left: 600, extra: 0 } });
+    // R26-00097: 16,500 planned at the hotel → 6,420 extra on the hotel + 3,900 transfer debt with no date
+    const hotel = det({
+      due: 22380,
+      paid: 12300,
+      outstanding: 10080,
+      payment_plan: { extra_left: 6420, debt_left: 3900 },
+    });
+    const ride = det({
+      reservation_id: "r2",
+      kind: "service",
+      due: 3900,
+      paid: 0,
+      outstanding: 3900,
+      payment_plan: { extra_left: 0, debt_left: 0 },
+    });
+    expect(moneyOf([hotel, ride])).toEqual({
+      EGP: { due: 26280, paid: 12300, left: 16500, extra: 2520 },
+    });
     expect(stayOf([a, b, c])).toMatchObject({
       start: "2026-12-10",
       end: "2026-12-14",

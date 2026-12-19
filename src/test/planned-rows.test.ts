@@ -39,8 +39,25 @@ describe("planned extra comes back as typed (owner 2026-12-18)", () => {
     expect(withPlannedExtra(saved, [])).toEqual(saved);
   });
   it("the summary: المتبقي = what is left + the extra; the debt is part of what is left", () => {
-    expect(plannedLeft(10000, 2000, 0)).toEqual({ left: 12000, extra: 2000, debt: 0 });
-    expect(plannedLeft(10000, 0, 2000)).toEqual({ left: 10000, extra: 0, debt: 2000 });
+    expect(plannedLeft(10000, 2000, 0)).toEqual({ left: 12000, extra: 2000, debt: 0, covered: 0 });
+    expect(plannedLeft(10000, 0, 2000)).toEqual({ left: 10000, extra: 0, debt: 2000, covered: 0 });
+  });
+
+  it("nets an extra against the debt with no date (R26-00097)", () => {
+    // 13,980 left; 16,500 planned at the hotel on a 10,080 hotel part → 6,420 extra + 3,900 transfer debt
+    expect(plannedLeft(13980, 6420, 3900)).toEqual({
+      left: 16500,
+      extra: 2520,
+      debt: 0,
+      covered: 3900,
+    });
+    // extra smaller than the debt: what it doesn't cover stays debt
+    expect(plannedLeft(10000, 500, 2000)).toEqual({
+      left: 10000,
+      extra: 0,
+      debt: 1500,
+      covered: 500,
+    });
     expect(
       extrasOf([
         { reservation_id: "a", plan: { extra_left: 0, extra_way: null } },

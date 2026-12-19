@@ -88,6 +88,7 @@ import {
 import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
+import { InternalManifestSheet } from "./InternalManifestSheet";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
 import { BookingPageDialog } from "@/features/new-booking/BookingFollow";
@@ -365,8 +366,11 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"" | "xlsx" | "internal" | "pdf" | "wa">("");
+  const [busy, setBusy] = useState<"" | "xlsx" | "internal" | "internalPdf" | "pdf" | "wa">("");
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
+  // the internal paper (PDF داخلي), drawn off screen only once asked for
+  const [wantInternal, setWantInternal] = useState(false);
+  const inSheetRef = useRef<HTMLDivElement | null>(null);
 
   // stays that began before the period still matter for «موجودين»: load a little earlier
   const q = useQuery(manifestQuery(f.mode === "stay" ? addDays(from, -60) : from, to));
@@ -410,10 +414,23 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     void qc.invalidateQueries({ queryKey: hbKeys.all });
   };
 
-  async function exportAs(kind: "xlsx" | "internal" | "pdf" | "wa") {
+  async function exportAs(kind: "xlsx" | "internal" | "internalPdf" | "pdf" | "wa") {
     setBusy(kind);
     try {
-      if (kind === "xlsx") {
+      if (kind === "internalPdf") {
+        setWantInternal(true);
+        // wait for the off-screen internal paper to be drawn
+        let node = inSheetRef.current;
+        for (let i = 0; i < 40 && !node?.querySelector("[data-pdf-page]"); i++) {
+          await new Promise((r) => setTimeout(r, 50));
+          node = inSheetRef.current;
+        }
+        if (!node) throw new Error("الكشف لسه بيتجهز");
+        const pages = Array.from(node.querySelectorAll<HTMLElement>("[data-pdf-page]"));
+        const { pagesToPdf } = await import("@/features/vouchers/pdf");
+        const blob = await pagesToPdf(pages, { landscape: true });
+        downloadBlob(blob, `${fileBase.replace("كشف وصول", "كشف داخلي")}.pdf`);
+      } else if (kind === "xlsx") {
         downloadBlob(await manifestXlsx(groups, company, from, to), `${fileBase}.xlsx`);
       } else if (kind === "internal") {
         downloadBlob(
@@ -986,6 +1003,22 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               variant="outline"
               className={exportBtn}
               disabled={!rows.length || !!busy}
+              title="نفس الكشف الداخلي بديزاين PDF الفندق — للاستخدام الداخلي بس"
+              onClick={() => void exportAs("internalPdf")}
+            >
+              {busy === "internalPdf" ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <FileText className="size-4" />
+              )}
+              PDF داخلي
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className={exportBtn}
+              disabled={!rows.length || !!busy}
               onClick={() => void exportAs("pdf")}
             >
               {busy === "pdf" ? (
@@ -1527,6 +1560,15 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           )}
         </div>
       </OffscreenStage>
+      {wantInternal && (
+        <OffscreenStage width={1123}>
+          <div ref={inSheetRef}>
+            {rows.length > 0 && (
+              <InternalManifestSheet groups={groups} company={company} from={from} to={to} />
+            )}
+          </div>
+        </OffscreenStage>
+      )}
 
       {act?.kind === "rooms" && <RoomArrivalsDialog row={act.row} onClose={() => setAct(null)} />}
       {act?.kind === "in" && <CheckInDialog row={act.row} onClose={() => setAct(null)} />}

@@ -1505,38 +1505,44 @@ function FollowSummary({ members }: { members: readonly BookingDetail[] }) {
           </li>
         ))}
       </ul>
-      {Object.entries(by).map(([c, x]) => (
-        <div key={c} className="space-y-2">
-          <div className="rounded-lg bg-muted/60 px-3 py-2">
-            <p className="text-xs text-muted-foreground">إجمالي الحجز</p>
-            <p className="text-2xl font-bold tabular-nums">{formatMoney(x.due, c)}</p>
+      {Object.entries(by).map(([c, x]) => {
+        const pl = plannedLeft(x.out, x.extra, x.debt);
+        return (
+          <div key={c} className="space-y-2">
+            <div className="rounded-lg bg-muted/60 px-3 py-2">
+              <p className="text-xs text-muted-foreground">إجمالي الحجز</p>
+              <p className="text-2xl font-bold tabular-nums">{formatMoney(x.due, c)}</p>
+            </div>
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-lg bg-good/10 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">المدفوع</dt>
+                <dd className="font-semibold tabular-nums text-good">{formatMoney(x.paid, c)}</dd>
+              </div>
+              <div className={cn("rounded-lg px-3 py-2", x.out > 0 ? "bg-bad/10" : "bg-muted/60")}>
+                <dt className="text-xs text-muted-foreground">المتبقي</dt>
+                <dd className={cn("font-semibold tabular-nums", x.out > 0 && "text-bad")}>
+                  {formatMoney(pl.left, c)}
+                </dd>
+              </div>
+            </dl>
+            {pl.covered > 0.005 && (
+              <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                {formatMoney(pl.covered, c)} من اللي متخطط يدفعه زيادة هتغطي الدين اللي من غير ميعاد
+              </p>
+            )}
+            {pl.extra > 0.005 && (
+              <p className="rounded-lg bg-good/10 px-3 py-2 text-xs text-good">
+                منها {formatMoney(pl.extra, c)} زيادة هتبقى رصيد للعميل لما يدفعها
+              </p>
+            )}
+            {pl.debt > 0.005 && (
+              <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
+                منها {formatMoney(pl.debt, c)} دين على العميل من غير ميعاد
+              </p>
+            )}
           </div>
-          <dl className="grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-lg bg-good/10 px-3 py-2">
-              <dt className="text-xs text-muted-foreground">المدفوع</dt>
-              <dd className="font-semibold tabular-nums text-good">{formatMoney(x.paid, c)}</dd>
-            </div>
-            <div className={cn("rounded-lg px-3 py-2", x.out > 0 ? "bg-bad/10" : "bg-muted/60")}>
-              <dt className="text-xs text-muted-foreground">المتبقي</dt>
-              <dd className={cn("font-semibold tabular-nums", x.out > 0 && "text-bad")}>
-                {formatMoney(plannedLeft(x.out, x.extra, x.debt).left, c)}
-              </dd>
-            </div>
-          </dl>
-          {plannedLeft(x.out, x.extra, x.debt).extra > 0.005 && (
-            <p className="rounded-lg bg-good/10 px-3 py-2 text-xs text-good">
-              منها {formatMoney(plannedLeft(x.out, x.extra, x.debt).extra, c)} زيادة هتبقى رصيد
-              للعميل لما يدفعها
-            </p>
-          )}
-          {plannedLeft(x.out, x.extra, x.debt).debt > 0.005 && (
-            <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
-              منها {formatMoney(plannedLeft(x.out, x.extra, x.debt).debt, c)} دين على العميل من غير
-              ميعاد
-            </p>
-          )}
-        </div>
-      ))}
+        );
+      })}
       {Object.values(by).some((x) => x.out > 0) && (
         <Button
           type="button"

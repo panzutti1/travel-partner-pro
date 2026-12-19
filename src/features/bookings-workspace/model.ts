@@ -171,6 +171,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 export function moneyOf(members: readonly BookingDetail[]) {
   const live = members.filter((m) => m.stage !== "cancelled");
   const by: Record<string, { due: number; paid: number; left: number; extra: number }> = {};
+  const debts: Record<string, number> = {};
   for (const m of live.length ? live : members) {
     const t = (by[m.currency] ??= { due: 0, paid: 0, left: 0, extra: 0 });
     t.due = r2(t.due + Number(m.due));
@@ -179,8 +180,20 @@ export function moneyOf(members: readonly BookingDetail[]) {
     // planned above the booking, not paid yet (owner 2026-12-16): «المتبقي» shows it too
     if (m.stage !== "cancelled")
       t.extra = r2(t.extra + (readPlan(m.payment_plan)?.extra_left ?? 0));
+    // the debt with no date is kept once for the whole group (`plan_debt_left`)
+    if (m.stage !== "cancelled")
+      debts[m.currency] = Math.max(
+        debts[m.currency] ?? 0,
+        readPlan(m.payment_plan)?.debt_left ?? 0,
+      );
   }
-  for (const t of Object.values(by)) if (t.left >= -0.005) t.left = r2(t.left + t.extra);
+  // an extra and a debt cancel out (owner 2026-12-19, R26-00097): the extra paid becomes his balance and the
+  // auto-offset spends it on the debt, so only what is above the debt is extra
+  for (const [c, t] of Object.entries(by)) {
+    if (t.left < -0.005) continue;
+    t.extra = r2(t.extra - Math.min(t.extra, Math.max(0, debts[c] ?? 0), Math.max(0, t.left)));
+    t.left = r2(t.left + t.extra);
+  }
   return by;
 }
 

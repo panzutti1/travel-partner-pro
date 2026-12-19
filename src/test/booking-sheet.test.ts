@@ -9,6 +9,7 @@ import {
   sheetCsv,
   sheetTotals,
   groupBoard,
+  leftWithExtra,
   groupCounts,
   groupPay,
   groupTypes,
@@ -144,5 +145,34 @@ describe("one bookings sheet: «الشغالة» and stage views", () => {
     expect(inView({ section: "cancelled" }, "open")).toBe(false);
     expect(inView({ section: "done" }, "done")).toBe(true);
     expect(inView({ section: "hotel" }, "collect")).toBe(false);
+  });
+});
+
+describe("a planned extra covers the debt with no date (R26-00097)", () => {
+  it("«المتبقي» on the sheet = what he will really pay", () => {
+    const hotel = row({
+      ref: "R26-00097-1",
+      group_id: "g",
+      currency: "EGP",
+      due: 22380,
+      paid: 12300,
+      outstanding: 10080,
+      extra: 6420,
+      debt: 3900,
+    } as Partial<BoardRow>);
+    const ride = row({
+      ref: "R26-00097-2",
+      group_id: "g",
+      kind: "service",
+      currency: "EGP",
+      due: 3900,
+      paid: 0,
+      outstanding: 3900,
+    } as Partial<BoardRow>);
+    const [g] = groupBoard([hotel, ride]);
+    const m = g!.money[0]!;
+    expect(m.outstanding).toBe(13980);
+    expect(m.extra).toBe(2520);
+    expect(leftWithExtra(m)).toBe(16500);
   });
 });

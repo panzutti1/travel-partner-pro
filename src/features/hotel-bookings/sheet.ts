@@ -121,13 +121,23 @@ export function groupBoard(rows: readonly BoardRow[]): SheetRow[] {
     const live = members.filter((m) => m.stage !== "cancelled");
     const lead = [...(live.length ? live : members)].sort((a, b) => rank(a) - rank(b))[0]!;
     const money = new Map<string, Money>();
+    const debts = new Map<string, number>();
     for (const m of live.length ? live : members) {
       const t = money.get(m.currency) ?? { currency: m.currency, due: 0, paid: 0, outstanding: 0 };
       t.due = r2(t.due + m.due);
       t.paid = r2(t.paid + m.paid);
       t.outstanding = r2(t.outstanding + m.outstanding);
       if (m.extra && m.stage !== "cancelled") t.extra = r2((t.extra ?? 0) + m.extra);
+      // the group's debt with no date is one figure for the whole booking (`plan_debt_left`)
+      if (m.debt && m.stage !== "cancelled")
+        debts.set(m.currency, Math.max(debts.get(m.currency) ?? 0, m.debt));
       money.set(m.currency, t);
+    }
+    // a planned extra covers the debt with no date first (owner 2026-12-19, R26-00097): the extra paid becomes his
+    // balance and the auto-offset spends it on the debt, so «المتبقي» = what he will really pay
+    for (const t of money.values()) {
+      const d = Math.min(debts.get(t.currency) ?? 0, Math.max(0, t.outstanding));
+      if (t.extra && d > 0) t.extra = r2(t.extra - Math.min(t.extra, d));
     }
     return {
       key,

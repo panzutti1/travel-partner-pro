@@ -13,6 +13,8 @@ export type BoardRow = Fns["booking_board"]["Returns"][number] & {
   group_id?: string | null;
   /** planned above the booking and not paid yet (owner 2026-12-16: shown in «المتبقي» on the lists) */
   extra?: number;
+  /** the group's debt with no date (owner 2026-12-19: a planned extra covers it first on the lists) */
+  debt?: number;
 };
 export type BookingKind = "hotel" | "service";
 export type PaymentAccount = Fns["hotel_booking_accounts"]["Returns"][number];
@@ -220,6 +222,13 @@ export function boardQuery(kind: BookingKind | "all", q: string) {
       const extraOf = new Map(
         (ex.error ? [] : (ex.data ?? [])).map((x) => [x.reservation_id, Number(x.extra)] as const),
       );
+      // the debt with no date: a planned extra covers it first (owner 2026-12-19, R26-00097)
+      const db = await supabase.rpc("booking_plan_debts", {
+        _ids: rows.map((x) => x.reservation_id),
+      });
+      const debtOf = new Map(
+        (db.error ? [] : (db.data ?? [])).map((x) => [x.reservation_id, Number(x.debt)] as const),
+      );
       // sold under the minimum / cost and waiting for the GM (or refused): their own section
       const h = await supabase.rpc("price_holds");
       const held = new Map(
@@ -231,6 +240,7 @@ export function boardQuery(kind: BookingKind | "all", q: string) {
         ...x,
         group_id: of.get(x.reservation_id) ?? null,
         ...(extraOf.get(x.reservation_id) ? { extra: extraOf.get(x.reservation_id)! } : {}),
+        ...(debtOf.get(x.reservation_id) ? { debt: debtOf.get(x.reservation_id)! } : {}),
         ...(held.has(x.reservation_id) && x.section !== "cancelled"
           ? { section: "price", price_hold: held.get(x.reservation_id) }
           : {}),
@@ -608,7 +618,14 @@ export type InstallmentRow = {
   paid: number;
   left: number;
   status: "paid" | "partial" | "due" | "late";
-  targets?: { reservation_id: string; supplier_id: string; supplier_name: string; amount: number; paid: number; left: number }[];
+  targets?: {
+    reservation_id: string;
+    supplier_id: string;
+    supplier_name: string;
+    amount: number;
+    paid: number;
+    left: number;
+  }[];
 };
 export type Installments = {
   anchor: string;

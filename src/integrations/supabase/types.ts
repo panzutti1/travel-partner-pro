@@ -14874,6 +14874,13 @@ export type Database = {
         Args: { _amount: number; _reservation: string; _way: string };
         Returns: Json;
       };
+      booking_plan_debts: {
+        Args: { _ids: string[] };
+        Returns: {
+          debt: number;
+          reservation_id: string;
+        }[];
+      };
       booking_plan_extras: {
         Args: { _ids: string[] };
         Returns: {

@@ -48,8 +48,11 @@ jobs:
         run: |
           TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=location-corporate-path-deploy" | jq -r .value)
-          curl -sS --fail-with-body --max-time 300 -X POST \
+          RES=$(curl -sS --fail-with-body --max-time 300 -X POST \
             -H "X-Deploy-Jwt: $TOKEN" -H "Content-Type: application/zip" \
-            --data-binary @site.zip https://alocation.com.eg/corporate/_ltc_deploy.php
+            --data-binary @site.zip https://alocation.com.eg/corporate/_ltc_deploy.php | head -c 300)
+          echo "$RES"
+          # only the real receiver answers «ok: N files»; anything else (e.g. the main site's own page) is a failure
+          echo "$RES" | grep -q '^ok: [0-9]* files' || { echo "::error::receiver not installed at alocation.com.eg/corporate/_ltc_deploy.php"; exit 1; }
       - name: Check the site
-        run: curl -sSf https://alocation.com.eg/corporate/ | grep -qi '<html' && echo "site is up"
+        run: curl -sSf https://alocation.com.eg/corporate/ | grep -q 'Location Travel B2B' && echo "site is up"

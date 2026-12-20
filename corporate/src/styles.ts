@@ -13,12 +13,13 @@ export const CSS = `
 .ltc-layout{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100vh}
 
 /* sidebar */
-.ltc-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:26px 14px 18px;
+.ltc-side{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:26px 14px 18px;
   color:#e6f2f3;background:linear-gradient(180deg,#012434 0%,#05293a 55%,#0e3449 100%);overflow:hidden}
 .ltc-side::after{content:"";position:absolute;inset:auto -40px -30px auto;width:220px;height:220px;opacity:.07;
   background:radial-gradient(circle at 40% 40%,#19c9ae,transparent 60%)}
 .ltc-brand{direction:ltr;text-align:left;display:flex;align-items:center;gap:10px;padding:0 8px 8px}
 .ltc-brand img{width:64px;height:62px;object-fit:contain}
+.ltc-brand img.logo{width:66px;height:66px;border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
 .ltc-brand b{display:block;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:.2px;font-family:"Cairo",sans-serif}
 .ltc-brand b+span{display:block;font-size:24px;line-height:1.05;font-weight:400}
 .ltc-brand small{display:block;margin-top:6px;font-size:12px;opacity:.85}
@@ -32,6 +33,11 @@ export const CSS = `
 .ltc-help h4{margin:0;font-size:15px;display:flex;gap:8px;align-items:center}
 .ltc-help a{display:flex;gap:8px;align-items:center;opacity:.92}
 .ltc-help a:hover{opacity:1;text-decoration:underline}
+.ltc-people{display:flex;flex-direction:column;gap:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}
+.ltc-people small{font-size:12px;font-weight:700;color:#7fdccb;letter-spacing:.3px}
+.ltc-people a{display:flex;flex-direction:column;align-items:flex-start;gap:0;font-size:13px;padding:2px 0}
+.ltc-people a span:first-child{opacity:.8;font-size:12.5px}
+.ltc-people a span.num{font-weight:700;font-size:14px;letter-spacing:.3px}
 
 /* hero */
 .ltc-main{min-width:0}

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { corpKeys, corpSettingsQuery, saveCorpSettings, type CorpSettings } from "./api";
+import { ContactsEditor } from "./ContactsEditor";
 
 export function CorporateSettingsPage() {
   const q = useQuery(corpSettingsQuery);
@@ -30,7 +31,7 @@ export function CorporateSettingsPage() {
     }
   };
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <PageHeader
         title="إعدادات Corporate (B2B)"
         description="رقم الواتساب اللي طلبات الحجز بتتبعت عليه، وبيانات التواصل اللي بتظهر على موقع الشركات."
@@ -43,7 +44,8 @@ export function CorporateSettingsPage() {
       <section className="vx-card space-y-4 p-5">
         <label className="block space-y-1 text-sm">
           <span className="flex items-center gap-2 font-medium">
-            <MessageCircle className="size-4 text-emerald-600" /> رقم واتساب الحجوزات (بكود الدولة)
+            <MessageCircle className="size-4 text-emerald-600" /> رقم واتساب الحجوزات العام (بكود
+            الدولة)
           </span>
           <Input
             dir="ltr"
@@ -83,6 +85,10 @@ export function CorporateSettingsPage() {
             حفظ
           </Button>
         </div>
+      </section>
+      <section className="vx-card space-y-3 p-5">
+        <h2 className="text-lg font-semibold">أرقام التواصل</h2>
+        <ContactsEditor />
       </section>
     </div>
   );

@@ -18424,6 +18424,8 @@ export type Database = {
       web_requests_list: { Args: { _status?: string }; Returns: Json };
       web_site_get: { Args: { _hotel: string }; Returns: Json };
       corp_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      corp_contacts_get: { Args: Record<PropertyKey, never>; Returns: Json };
+      corp_contacts_save: { Args: { _rows: Json }; Returns: Json };
       corp_hotel_search: { Args: { _q: string }; Returns: Json };
       corp_hotel_get: { Args: { _hotel: string }; Returns: Json };
       corp_hotel_save: { Args: { _hotel: string; _p: Json }; Returns: Json };

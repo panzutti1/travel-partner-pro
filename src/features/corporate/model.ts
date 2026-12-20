@@ -121,6 +121,8 @@ export type SiteHotel = {
   meal_plan: string;
   card: string;
   hero: string;
+  /** who answers this hotel's booking requests (by hotel, else by area, else the general number) */
+  booking?: { name: string; whatsapp: string; phone: string } | null;
   periods: SitePeriod[];
   description?: string;
   highlights?: string;
@@ -134,9 +136,35 @@ export type SiteHotel = {
   address?: string;
   map_url?: string;
 };
+export type ContactKind = "management" | "reservation" | "financial";
+export type SitePerson = {
+  kind: ContactKind;
+  name: string;
+  phone: string;
+  whatsapp: string;
+  note: string;
+};
+export type Contact = SitePerson & { id?: string; destinations: string[]; hotels: string[] };
+export const KIND_LABEL: Record<ContactKind, string> = {
+  management: "الإدارة",
+  reservation: "الحجوزات",
+  financial: "الحسابات",
+};
+
+/** Egyptian mobile as typed («010 08305211», «1069909292») → WhatsApp digits (mirror of ops_private.corp_wa). */
+export function waDigits(phone: string): string {
+  const d = phone.replace(/\D/g, "");
+  if (/^201\d{9}$/.test(d)) return d;
+  if (/^01\d{9}$/.test(d)) return "2" + d;
+  if (/^1\d{9}$/.test(d)) return "20" + d;
+  return d.length >= 8 && d.length <= 15 ? d : "";
+}
+
 export type SiteCatalog = {
   today: string;
   contact: { whatsapp: string; phone: string; email: string };
+  /** management + financial department numbers for the side menu */
+  people?: SitePerson[];
   hotels: SiteHotel[];
 };
 

@@ -95,11 +95,13 @@ export function BookingDialog({
       return;
     }
     setErr("");
-    if (!whatsapp) {
-      setErr(`${t("noWa")} ${phone}`);
+    // the request goes to the reservation person of this hotel / its area, else the general number
+    const to = hotel?.booking?.whatsapp || whatsapp;
+    if (!to) {
+      setErr(`${t("noWa")} ${hotel?.booking?.phone || phone}`);
       return;
     }
-    const u = whatsappUrl(whatsapp, bookingMessage(f, lang === "en"));
+    const u = whatsappUrl(to, bookingMessage(f, lang === "en"));
     setUrl(u);
     window.open(u, "_blank", "noopener");
   };
@@ -238,6 +240,11 @@ export function BookingDialog({
             <F label={`${t("notes")} ${t("optional")}`} className="full">
               <textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} />
             </F>
+            {hotel?.booking?.name && (
+              <p className="ltc-note full" style={{ margin: 0 }}>
+                {t("sendTo")} <b>{hotel.booking.name}</b>
+              </p>
+            )}
             {err && <p className="ltc-err">{err}</p>}
             <button type="submit" className="ltc-btn wa full">
               <MessageCircle size={18} /> {t("send")}

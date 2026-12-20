@@ -19,6 +19,7 @@ export const CSS = `
   background:radial-gradient(circle at 40% 40%,#19c9ae,transparent 60%)}
 .ltc-brand{direction:ltr;text-align:left;display:flex;align-items:center;gap:10px;padding:0 8px 8px}
 .ltc-brand img{width:64px;height:62px;object-fit:contain}
+.ltc-brand img.logo{width:66px;height:66px;border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
 .ltc-brand b{display:block;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:.2px;font-family:"Cairo",sans-serif}
 .ltc-brand b+span{display:block;font-size:24px;line-height:1.05;font-weight:400}
 .ltc-brand small{display:block;margin-top:6px;font-size:12px;opacity:.85}

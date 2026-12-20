@@ -35,3 +35,11 @@ export function photoUrl(path: string | null | undefined): string {
   if (path.startsWith("static:")) return `/${path.slice(7)}`;
   return `${URL}/storage/v1/object/public/hotel-photos/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
+
+/**
+ * The company's own logo, the one set in the system («بيانات الشركة», company_profile.logo_path, public «branding»
+ * bucket) — owner 2026-12-20: «حط لوجو شركتنا الموجود في السيستم». If the logo is changed there, change this path.
+ */
+export const COMPANY_LOGO = URL
+  ? `${URL}/storage/v1/object/public/branding/company/logo-e0f0f84e-32f9-490d-85a6-77b868bd11ea.jpg`
+  : "";

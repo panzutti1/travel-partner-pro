@@ -33,7 +33,7 @@ import {
   type SiteCatalog,
   type SiteHotel,
 } from "../../src/features/corporate/model";
-import { getCatalog, getHotel, photoUrl } from "./api";
+import { COMPANY_LOGO, getCatalog, getHotel, photoUrl } from "./api";
 import { BookingDialog, type BookingStart } from "./BookingDialog";
 import { HotelPage } from "./HotelPage";
 import { useLang } from "./i18n";
@@ -201,7 +201,18 @@ function Sidebar({
   return (
     <aside className={`ltc-side${open ? " open" : ""}`}>
       <div className="ltc-brand">
-        <img src={img("mark.png")} alt="" />
+        <img
+          src={COMPANY_LOGO || img("mark.png")}
+          alt="Location Travel"
+          className={COMPANY_LOGO ? "logo" : undefined}
+          onError={(e) => {
+            const el = e.currentTarget;
+            if (!el.src.endsWith("mark.png")) {
+              el.src = img("mark.png");
+              el.className = "";
+            }
+          }}
+        />
         <div>
           <b>Location</b>
           <span>Travel</span>

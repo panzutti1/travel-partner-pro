@@ -1,4 +1,4 @@
--- Rollback-only test for 20261220090000_corporate_b2b.sql (run AFTER the migration, or prefix it in the same call).
+-- Rollback-only test for 20261220084514_corporate_b2b.sql (run AFTER the migration, or prefix it in the same call).
 -- Ends with RAISE EXCEPTION 'R:ok …' so nothing is kept.
 DO $t$
 DECLARE gm uuid := 'bb05656c-e8fd-46cb-ad56-10e4164d2dc2'; sales uuid := 'ee115521-5bb9-473b-a97c-9de212895aa1';

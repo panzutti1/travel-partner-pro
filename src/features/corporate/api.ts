@@ -3,7 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { CorpConfig, Dashboard, HotelData, Period, SiteHotel } from "./model";
+import type { Contact, CorpConfig, Dashboard, HotelData, Period, SiteHotel } from "./model";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -18,6 +18,7 @@ export const corpKeys = {
   hotel: (id: string) => ["corp", "hotel", id] as const,
   preview: (id: string) => ["corp", "preview", id] as const,
   settings: ["corp", "settings"] as const,
+  contacts: ["corp", "contacts"] as const,
 };
 
 export const corpDashboardQuery = queryOptions({
@@ -136,3 +137,23 @@ export function photoUrl(path: string | null | undefined): string {
 /** Where the public site lives (owner: <domain>/corporate). Override with VITE_CORPORATE_URL. */
 export const SITE_URL: string =
   (import.meta.env["VITE_CORPORATE_URL"] as string | undefined) || "/corporate";
+
+export type ContactsData = {
+  contacts: Contact[];
+  destinations: { id: string; name: string }[];
+  hotels: { id: string; name: string; code: string }[];
+};
+export const corpContactsQuery = queryOptions({
+  queryKey: corpKeys.contacts,
+  queryFn: async () => {
+    const r = await supabase.rpc("corp_contacts_get");
+    if (r.error) fail(r.error, "تعذر تحميل أرقام التواصل.");
+    return r.data as unknown as ContactsData;
+  },
+});
+/** The whole list in one step: rows without id are new, rows left out are archived. */
+export async function saveContacts(rows: readonly Contact[]) {
+  const r = await supabase.rpc("corp_contacts_save", { _rows: rows as unknown as Json });
+  if (r.error) fail(r.error, "تعذر حفظ أرقام التواصل.");
+  return r.data as unknown as ContactsData;
+}

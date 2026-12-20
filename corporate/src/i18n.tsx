@@ -94,6 +94,9 @@ const W = {
   stay: ["مدة الإقامة", "Stay"],
   uncovered: ["ليالي مالهاش سعر — السعر عند الطلب", "nights have no rate — price on request"],
   roomLabel: ["الغرفة", "Room"],
+  sendTo: ["طلبك هيوصل على واتساب لـ", "Your request goes on WhatsApp to"],
+  management: ["الإدارة", "Management"],
+  financial: ["الحسابات", "Financial department"],
 } as const;
 export type Word = keyof typeof W;
 

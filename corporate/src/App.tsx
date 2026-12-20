@@ -15,7 +15,6 @@ import {
   Mail,
   MapPin,
   Menu,
-  MessageCircle,
   Mountain,
   Palmtree,
   Search,
@@ -230,23 +229,31 @@ function Sidebar({
           <CalendarPlus size={20} /> {t("newRequest")}
         </button>
       </nav>
-      {c && (c.phone || c.whatsapp || c.email) && (
+      {cat && (
         <div className="ltc-help">
           <h4>
             <Headset size={18} /> {t("support")}
           </h4>
-          {c.whatsapp && (
-            <a href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">
-              <MessageCircle size={18} color="#25d366" />{" "}
-              <span className="num">{c.phone || `+${c.whatsapp}`}</span>
-            </a>
-          )}
-          {!c.whatsapp && c.phone && (
-            <a href={`tel:${c.phone.replace(/\s/g, "")}`}>
-              <MessageCircle size={18} /> <span className="num">{c.phone}</span>
-            </a>
-          )}
-          {c.email && (
+          {(["management", "financial"] as const).map((k) => {
+            const list = (cat.people ?? []).filter((p) => p.kind === k);
+            if (!list.length) return null;
+            return (
+              <div key={k} className="ltc-people">
+                <small>{t(k)}</small>
+                {list.map((p) => (
+                  <a
+                    key={p.name + p.phone}
+                    href={`tel:${p.phone.replace(/\s/g, "")}`}
+                    title={p.note || undefined}
+                  >
+                    <span>{p.name}</span>
+                    <span className="num">{p.phone}</span>
+                  </a>
+                ))}
+              </div>
+            );
+          })}
+          {c?.email && (
             <a href={`mailto:${c.email}`}>
               <Mail size={18} /> <span className="num">{c.email}</span>
             </a>

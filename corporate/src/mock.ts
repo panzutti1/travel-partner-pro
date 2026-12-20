@@ -61,6 +61,36 @@ const periods = (base: number) => [
 export const MOCK_CATALOG: SiteCatalog = {
   today: new Date().toISOString().slice(0, 10),
   contact: { whatsapp: "201001234567", phone: "+20 100 123 4567", email: "b2b@locationtravel.com" },
+  people: [
+    {
+      kind: "management",
+      name: "Mr. Atef El Beh",
+      phone: "010 08305211",
+      whatsapp: "201008305211",
+      note: "",
+    },
+    {
+      kind: "management",
+      name: "Eslam El Beh",
+      phone: "011 57876555",
+      whatsapp: "201157876555",
+      note: "",
+    },
+    {
+      kind: "financial",
+      name: "Salah Hekel",
+      phone: "010 80449321",
+      whatsapp: "201080449321",
+      note: "",
+    },
+    {
+      kind: "financial",
+      name: "Mohamed Abdelhamed",
+      phone: "012 02210078",
+      whatsapp: "201202210078",
+      note: "",
+    },
+  ],
   hotels: [
     {
       slug: "h-0001",
@@ -69,6 +99,7 @@ export const MOCK_CATALOG: SiteCatalog = {
       stars: 5,
       amenities: ["family_rooms", "aqua_park", "beach", "pool"],
       meal_plan: "Soft All Inclusive",
+      booking: { name: "Hager Ahmed Shawky", whatsapp: "201069913055", phone: "010 69913055" },
       card: img("day_beach.jpg"),
       hero: img("day_beach.jpg"),
       beach: img("sinai.jpg"),

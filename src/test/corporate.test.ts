@@ -156,3 +156,33 @@ describe("WhatsApp request", () => {
     expect(decodeURIComponent(url.split("text=")[1]!)).toBe(msg);
   });
 });
+
+describe("link previews (corporate/prerender.mjs)", () => {
+  it("puts the hotel's name, prices and photo in the og tags of its own page", async () => {
+    // @ts-expect-error plain .mjs build script
+    const { hotelMeta, withMeta } = await import("../../corporate/prerender.mjs");
+    const m = hotelMeta(
+      {
+        slug: "h-0108",
+        name: "ريحانه رويال",
+        destination: "شرم الشيخ",
+        stars: 5,
+        meal_plan: "Soft All Inclusive",
+        hero: "a b/x.jpg",
+        card: "",
+        periods: [{ currency: "EGP", dbl: 9800, sgl: 7350, tpl: null }],
+      },
+      "https://x.test/corporate",
+      "https://s.test/hotel-photos",
+    );
+    expect(m.image).toBe("https://s.test/hotel-photos/a%20b/x.jpg");
+    expect(m.desc).toContain("DBL 9,800 · SGL 7,350 ج.م");
+    const shell =
+      '<title>t</title><meta property="og:title" content="old" /><meta property="og:image" content="d" />' +
+      '<meta property="og:image:width" content="1200" />';
+    const html = withMeta(shell, { ...m, title: 'A "&" <b>' });
+    expect(html).toContain("<title>A &quot;&amp;&quot; &lt;b&gt;</title>");
+    expect(html).toContain('og:image" content="https://s.test/hotel-photos/a%20b/x.jpg"');
+    expect(html).not.toContain("og:image:width");
+  });
+});

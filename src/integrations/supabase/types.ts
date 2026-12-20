@@ -18423,6 +18423,19 @@ export type Database = {
       web_request_submit: { Args: { _r: Json }; Returns: Json };
       web_requests_list: { Args: { _status?: string }; Returns: Json };
       web_site_get: { Args: { _hotel: string }; Returns: Json };
+      corp_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      corp_hotel_search: { Args: { _q: string }; Returns: Json };
+      corp_hotel_get: { Args: { _hotel: string }; Returns: Json };
+      corp_hotel_save: { Args: { _hotel: string; _p: Json }; Returns: Json };
+      corp_publish: { Args: { _hotel: string; _on: boolean }; Returns: Json };
+      corp_period_save: { Args: { _hotel: string; _id: string; _p: Json }; Returns: Json };
+      corp_period_archive: { Args: { _id: string }; Returns: undefined };
+      corp_sheet_save: { Args: { _hotel: string; _rows: Json; _archive: string[] }; Returns: Json };
+      corp_settings_get: { Args: Record<PropertyKey, never>; Returns: Json };
+      corp_settings_save: { Args: { _p: Json }; Returns: Json };
+      corp_preview: { Args: { _hotel: string }; Returns: Json };
+      corp_site_catalog: { Args: Record<PropertyKey, never>; Returns: Json };
+      corp_site_hotel: { Args: { _slug: string }; Returns: Json };
       web_site_mode_set: {
         Args: { _hotel: string; _mode: string };
         Returns: undefined;

@@ -1,0 +1,183 @@
+// The corporate site's look, after the owner's reference (dark navy / teal sidebar, turquoise accents, light page,
+// rounded hotel cards). Every rule is scoped under .ltc so the same CSS can be injected in the system's preview.
+export const CSS = `
+.ltc{--navy:#032433;--navy2:#0b3447;--teal:#0e8c84;--teal2:#19c9ae;--tealSoft:#e3f6f2;--bg:#f2f6f7;--card:#fff;
+  --ink:#0f2b36;--muted:#62777f;--line:#dce6e9;--gold:#f6a821;--radius:16px;
+  font-family:"Cairo","Readex Pro",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;
+  -webkit-font-smoothing:antialiased}
+.ltc *,.ltc *::before,.ltc *::after{box-sizing:border-box}
+.ltc a{color:inherit;text-decoration:none}
+.ltc button{font:inherit;cursor:pointer}
+.ltc input,.ltc select,.ltc textarea{font:inherit;color:inherit}
+.ltc .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.ltc-layout{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100vh}
+
+/* sidebar */
+.ltc-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:26px 14px 18px;
+  color:#e6f2f3;background:linear-gradient(180deg,#012434 0%,#05293a 55%,#0e3449 100%);overflow:hidden}
+.ltc-side::after{content:"";position:absolute;inset:auto -40px -30px auto;width:220px;height:220px;opacity:.07;
+  background:radial-gradient(circle at 40% 40%,#19c9ae,transparent 60%)}
+.ltc-brand{direction:ltr;text-align:left;display:flex;align-items:center;gap:10px;padding:0 8px 8px}
+.ltc-brand img{width:64px;height:62px;object-fit:contain}
+.ltc-brand b{display:block;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:.2px;font-family:"Cairo",sans-serif}
+.ltc-brand b+span{display:block;font-size:24px;line-height:1.05;font-weight:400}
+.ltc-brand small{display:block;margin-top:6px;font-size:12px;opacity:.85}
+.ltc-nav{display:flex;flex-direction:column;gap:6px}
+.ltc-nav a,.ltc-nav button{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;border:0;
+  background:none;color:#dcebed;font-size:16px;font-weight:600;text-align:start;transition:background .15s}
+.ltc-nav a:hover,.ltc-nav button:hover{background:rgba(255,255,255,.06)}
+.ltc-nav .on{background:linear-gradient(90deg,#11a08f,#1bb59c);color:#fff;box-shadow:0 6px 18px rgba(25,201,174,.25)}
+.ltc-help{margin-top:auto;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;font-size:14px;
+  background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
+.ltc-help h4{margin:0;font-size:15px;display:flex;gap:8px;align-items:center}
+.ltc-help a{display:flex;gap:8px;align-items:center;opacity:.92}
+.ltc-help a:hover{opacity:1;text-decoration:underline}
+
+/* hero */
+.ltc-main{min-width:0}
+.ltc-hero{position:relative;min-height:330px;padding:22px 32px 74px;color:#fff;background-size:cover;background-position:center 60%;
+  isolation:isolate}
+.ltc-hero::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,rgba(3,26,40,.25) 0%,rgba(3,30,46,.55) 55%,rgba(3,30,46,.82) 100%),
+             linear-gradient(180deg,rgba(2,22,34,.55) 0%,rgba(2,22,34,0) 40%,rgba(2,22,34,.35) 100%)}
+[dir=ltr] .ltc-hero::before{background:linear-gradient(270deg,rgba(3,26,40,.25) 0%,rgba(3,30,46,.55) 55%,rgba(3,30,46,.82) 100%),
+             linear-gradient(180deg,rgba(2,22,34,.55) 0%,rgba(2,22,34,0) 40%,rgba(2,22,34,.35) 100%)}
+.ltc-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ltc-hello{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
+.ltc-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.35);background:rgba(3,30,46,.45);
+  backdrop-filter:blur(6px);color:#fff;border-radius:12px;padding:8px 14px;font-weight:600}
+.ltc-hero h1{margin:26px 0 6px;font-size:clamp(26px,3.3vw,42px);font-weight:800;line-height:1.2}
+.ltc-hero p.sub{margin:0;font-size:clamp(15px,1.4vw,19px);opacity:.92}
+.ltc-place{position:absolute;inset-inline-end:34px;top:96px;text-align:start;display:flex;gap:8px;align-items:center}
+.ltc-place b{display:block;font-size:30px;line-height:1.1}
+.ltc-place span{font-size:15px;opacity:.9}
+.ltc-dests{display:flex;gap:10px;margin-top:22px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.ltc-dests button{flex:0 0 auto;min-width:126px;height:88px;border-radius:14px;border:1px solid rgba(255,255,255,.28);
+  background:rgba(4,40,58,.55);backdrop-filter:blur(8px);color:#fff;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:6px;font-size:16px;font-weight:600;transition:all .15s}
+.ltc-dests button:hover{background:rgba(6,56,78,.7)}
+.ltc-dests button.on{border:2px solid #fff;background:rgba(3,34,50,.85);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+
+/* search */
+.ltc-search{position:relative;z-index:2;margin:-46px 28px 0;background:#fff;border-radius:20px;padding:16px 18px;
+  box-shadow:0 14px 40px rgba(6,40,56,.14);display:grid;grid-template-columns:1.25fr 1.25fr 1fr 1fr .8fr .8fr auto;gap:12px;align-items:end}
+.ltc-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ltc-field label,.ltc-field .lbl{font-size:13px;font-weight:700;color:var(--ink);display:flex;gap:6px;align-items:center}
+.ltc-field input,.ltc-field select{height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;
+  font-size:15px;width:100%;min-width:0}
+.ltc-field input:focus,.ltc-field select:focus,.ltc-form textarea:focus{outline:2px solid rgba(25,201,174,.45);border-color:var(--teal2)}
+.ltc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:12px;
+  border:1px solid transparent;font-weight:700;font-size:15px;white-space:nowrap}
+.ltc-btn.primary{background:linear-gradient(180deg,#14806f,#0d6d60);color:#fff}
+.ltc-btn.primary:hover{filter:brightness(1.07)}
+.ltc-btn.ghost{background:#fff;border-color:#b8d8d2;color:#0d6d60}
+.ltc-btn.ghost:hover{background:var(--tealSoft)}
+.ltc-btn.wa{background:#1fa463;color:#fff}
+.ltc-btn.sm{height:38px;padding:0 14px;font-size:14px;border-radius:10px}
+.ltc-btn[disabled]{opacity:.55;cursor:not-allowed}
+
+/* results */
+.ltc-body{padding:26px 28px 40px}
+.ltc-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ltc-bar h2{margin:0;font-size:20px;font-weight:800}
+.ltc-bar .tools{display:flex;gap:10px;align-items:center}
+.ltc-bar select{height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
+.ltc-note{font-size:13px;color:var(--muted);margin:-6px 0 12px}
+.ltc-card{display:grid;grid-template-columns:300px minmax(0,1fr) auto auto;gap:18px;align-items:center;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:14px;box-shadow:0 2px 10px rgba(6,40,56,.04)}
+.ltc-card .pic{position:relative;height:140px;border-radius:12px;overflow:hidden;background:#d9e6e9}
+.ltc-card .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ltc-card h3{margin:0;font-size:22px;font-weight:800;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ltc-stars{color:var(--gold);letter-spacing:2px;font-size:16px}
+.ltc-meal{display:inline-block;margin-top:8px;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;
+  background:#e2f6e9;color:#14834a}
+.ltc-meal.hb{background:#e5f0fb;color:#1f5fa6}
+.ltc-amen{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;padding:8px 12px;border-radius:10px;background:#f4f8f9;
+  font-size:12.5px;color:#3d5560}
+.ltc-amen span{display:inline-flex;gap:6px;align-items:center}
+.ltc-prices{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.ltc-span{align-self:center;display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;
+  padding:4px 10px;font-size:13px;font-weight:600;background:#fff}
+.ltc-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(88px,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ltc-grid div{text-align:center;padding:6px 10px 8px;border-inline-start:1px solid var(--line)}
+.ltc-grid div:first-child{border-inline-start:0}
+.ltc-grid small{display:block;font-size:12px;font-weight:700;color:#4b6470;border-bottom:1px solid var(--line);padding-bottom:4px;margin:0 -10px 6px}
+.ltc-grid b{display:block;font-size:22px;color:#11806f;font-weight:800;line-height:1.1}
+.ltc-grid em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.ltc-actions{display:flex;flex-direction:column;gap:8px;min-width:150px}
+.ltc-empty{background:#fff;border:1px dashed var(--line);border-radius:var(--radius);padding:40px;text-align:center;color:var(--muted)}
+
+/* hotel page */
+.ltc-hp{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+.ltc-gal{position:relative;border-radius:16px;overflow:hidden;background:#d9e6e9;aspect-ratio:16/10}
+.ltc-gal img{width:100%;height:100%;object-fit:cover;display:block}
+.ltc-gal .nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.9);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.ltc-gal .prev{inset-inline-start:12px}.ltc-gal .next{inset-inline-end:12px}
+.ltc-thumbs{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
+.ltc-thumbs button{flex:0 0 92px;height:60px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none;opacity:.75}
+.ltc-thumbs button.on{border-color:var(--teal2);opacity:1}
+.ltc-thumbs img{width:100%;height:100%;object-fit:cover}
+.ltc-hp h1{margin:0;font-size:30px;font-weight:800}
+.ltc-loc{display:flex;gap:6px;align-items:center;color:#3d5560;margin-top:8px;font-size:15px}
+.ltc-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.ltc-chips>span{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;
+  font-size:13.5px;background:#fff}
+.ltc-tabs{display:flex;border-bottom:1px solid var(--line);margin:24px 0 0;overflow-x:auto}
+.ltc-tabs button{flex:1;min-width:max-content;padding:12px 16px;border:0;background:none;font-weight:700;color:#4b6470;
+  border-bottom:3px solid transparent}
+.ltc-tabs button.on{color:#0d6d60;border-bottom-color:var(--teal2)}
+.ltc-table{width:100%;border-collapse:separate;border-spacing:0;margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:#fff;font-size:14.5px}
+.ltc-table th{background:#0b3447;color:#fff;padding:10px;font-weight:700}
+.ltc-table th small{display:block;font-weight:500;opacity:.85}
+.ltc-table td{padding:12px 10px;border-top:1px solid var(--line);text-align:center;vertical-align:middle}
+.ltc-table td.p{font-weight:800;font-size:17px;color:#0f2b36}
+.ltc-table tr.cur td{background:#f3fbf9}
+.ltc-table tr.alt td{background:#fff8ec}
+.ltc-table .room{display:block;font-size:12px;color:var(--muted)}
+.ltc-prose{white-space:pre-line;line-height:1.9;font-size:15px}
+.ltc-box{border:1px solid var(--line);border-radius:14px;background:#fff;padding:16px;margin-top:14px}
+.ltc-box h3{margin:0 0 6px;font-size:16px}
+.ltc-foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.ltc-back{display:inline-flex;gap:6px;align-items:center;color:#0d6d60;font-weight:700;margin-bottom:14px}
+.ltc-ph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:14px}
+.ltc-ph-grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+
+/* booking form */
+.ltc-modal{position:fixed;inset:0;z-index:60;background:rgba(2,20,30,.55);display:grid;place-items:center;padding:16px}
+.ltc-dialog{width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.ltc-dialog h2{margin:0 0 14px;font-size:21px;display:flex;justify-content:space-between;align-items:center}
+.ltc-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ltc-form .full{grid-column:1/-1}
+.ltc-form textarea{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:72px;resize:vertical}
+.ltc-form .req{color:#d33}
+.ltc-err{grid-column:1/-1;color:#c62828;font-size:14px;font-weight:600}
+.ltc-ok{border-radius:14px;background:#e7f7ef;color:#11663e;padding:14px;font-weight:600;line-height:1.8}
+.ltc-x{border:0;background:#f1f5f6;border-radius:10px;width:36px;height:36px;display:grid;place-items:center}
+
+[dir=ltr] .ltc .flip{transform:scaleX(-1)}
+
+/* responsive */
+.ltc-menu{display:none}
+@media (max-width:1280px){.ltc-search{grid-template-columns:repeat(3,minmax(0,1fr))}.ltc-search .ltc-btn{grid-column:1/-1}
+  .ltc-card{grid-template-columns:240px minmax(0,1fr);}.ltc-card .ltc-prices,.ltc-card .ltc-actions{grid-column:span 1}
+  .ltc-actions{flex-direction:row;flex-wrap:wrap;align-self:end}}
+@media (max-width:1024px){.ltc-layout{grid-template-columns:1fr}
+  .ltc-side{position:fixed;inset-block:0;inset-inline-start:0;width:280px;z-index:50;transform:translateX(105%);transition:transform .2s}
+  [dir=ltr] .ltc-side{transform:translateX(-105%)}
+  .ltc-side.open{transform:none!important;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+  .ltc-menu{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.35);
+    background:rgba(3,30,46,.45);color:#fff}
+  .ltc-hp{grid-template-columns:1fr}
+  .ltc-place{position:static;margin-top:14px}}
+@media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}
+  .ltc-body{padding:20px 12px 32px}
+  .ltc-card{grid-template-columns:1fr;gap:12px}.ltc-card .pic{height:190px}
+  .ltc-prices{align-items:stretch}.ltc-actions{flex-direction:row}.ltc-actions .ltc-btn{flex:1}
+  .ltc-grid b{font-size:19px}.ltc-dests button{min-width:104px;height:76px;font-size:14px}
+  .ltc-form{grid-template-columns:1fr}.ltc-chips{grid-template-columns:1fr}
+  .ltc-table{font-size:13px}.ltc-table td,.ltc-table th{padding:8px 6px}.ltc-table td.p{font-size:15px}}
+@media print{.ltc-side,.ltc-hero,.ltc-search,.ltc-foot,.ltc-back,.ltc-tabs,.ltc-thumbs,.ltc-gal .nav{display:none!important}
+  .ltc-layout{display:block}.ltc{background:#fff}}
+`;

@@ -35,11 +35,16 @@ jobs:
         env:
           VX_SPA: "1"
         run: bunx vite build
+      # the public corporate rates site (corporate/, owner 2026-12-20) rides along at system.alocation.com.eg/corporate
+      - name: Build the corporate site (/corporate)
+        run: bunx vite build --config corporate/vite.config.ts
       - name: Prepare the folder
         run: |
           cp deploy/htaccess .output/public/.htaccess
           mv .output/public/_shell.html .output/public/index.html
           rm -f .output/public/_headers
+          find corporate/dist -name "*.map" -delete
+          rm -rf .output/public/corporate && cp -r corporate/dist .output/public/corporate
           find .output/public -name "*.map" -delete
           cd .output/public && zip -qr ../../site.zip . && cd ../..
           ls -la site.zip
@@ -51,4 +56,6 @@ jobs:
             -H "X-Deploy-Jwt: $TOKEN" -H "Content-Type: application/zip" \
             --data-binary @site.zip https://system.alocation.com.eg/_vx_deploy.php
       - name: Check the site
-        run: curl -sSf https://system.alocation.com.eg/ | grep -qi '<html' && echo "site is up"
+        run: |
+          curl -sSf https://system.alocation.com.eg/ | grep -qi '<html' && echo "site is up"
+          curl -sSf https://system.alocation.com.eg/corporate/ | grep -q 'Location Travel B2B' && echo "corporate site is up"

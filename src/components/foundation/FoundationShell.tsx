@@ -768,6 +768,35 @@ const groups: readonly NavGroup[] = [
       },
     ],
   },
+  // «Corporate (B2B)» (owner 2026-12-20): contract rate sheets for travel companies → the public site /corporate.
+  {
+    key: "corp",
+    label: "Corporate (B2B)",
+    short: "Corporate",
+    icon: Handshake,
+    tone: ["bg-teal-500/12 text-teal-700 dark:text-teal-300", "bg-teal-700 text-white"],
+    tier: "regular",
+    items: [
+      {
+        to: "/corporate-b2b",
+        label: "أسعار الشركات",
+        icon: Building2,
+        permissions: ["corporate.manage"],
+      },
+      {
+        to: "/corporate-b2b-add",
+        label: "إضافة فندق",
+        icon: Hotel,
+        permissions: ["corporate.manage"],
+      },
+      {
+        to: "/corporate-b2b-settings",
+        label: "إعدادات العرض",
+        icon: Globe,
+        permissions: ["corporate.manage"],
+      },
+    ],
+  },
   {
     key: "books",
     label: "المحاسبة والتقارير",

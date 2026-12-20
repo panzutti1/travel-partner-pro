@@ -1,0 +1,219 @@
+// Pieces shared by the site pages and the system's preview: prices grid, amenities, hotel card, rates table.
+import { CalendarDays, Check, MapPin } from "lucide-react";
+import type { ReactNode } from "react";
+import { AMENITY_ICON } from "../../src/features/hotels/amenity-icons";
+import { AMENITY_LABEL } from "../../src/features/hotels/profile";
+import {
+  dayLabel,
+  dmy,
+  money,
+  periodState,
+  type Occ,
+  type SiteHotel,
+  type SitePeriod,
+} from "../../src/features/corporate/model";
+import { useLang, type Lang } from "./i18n";
+
+const foldAr = (s: string) =>
+  s.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
+const DEST_EN: [RegExp, string][] = [
+  [/شرم/, "Sharm El Sheikh"],
+  [/غردق/, "Hurghada"],
+  [/سخن/, "Ain Sokhna"],
+  [/مرسي علم/, "Marsa Alam"],
+  [/مطروح/, "Marsa Matrouh"],
+  [/علمين/, "El Alamein"],
+  [/ساحل/, "North Coast"],
+  [/دهب/, "Dahab"],
+  [/طابا/, "Taba"],
+  [/نويبع/, "Nuweiba"],
+  [/القاهر/, "Cairo"],
+  [/الجيز/, "Giza"],
+  [/اسكندري/, "Alexandria"],
+  [/الاقصر/, "Luxor"],
+  [/اسوان/, "Aswan"],
+  [/الجونه/, "El Gouna"],
+  [/مكادي/, "Makadi Bay"],
+  [/سهل حشيش/, "Sahl Hasheesh"],
+  [/القصير/, "El Quseir"],
+];
+/** the destination in English when the visitor reads English (names in the system are Arabic) */
+export const destName = (name: string, lang: Lang) =>
+  lang === "en" ? (DEST_EN.find(([re]) => re.test(foldAr(name)))?.[1] ?? name) : name;
+
+export const cur = (c: string, lang: Lang) => (c === "EGP" ? (lang === "ar" ? "ج.م" : "EGP") : c);
+/** the reference's order on cards: SGL · TPL · DBL (then QUAD) */
+export const CARD_OCC: Occ[] = ["sgl", "tpl", "dbl", "quad"];
+/** and in the hotel's rates table: DBL · TPL · SGL (then QUAD) */
+export const TABLE_OCC: Occ[] = ["dbl", "tpl", "sgl", "quad"];
+
+export function Stars({ n }: { n: number | null | undefined }) {
+  if (!n) return null;
+  return (
+    <span className="ltc-stars" aria-label={`${n} stars`}>
+      {"★".repeat(Math.min(7, n))}
+    </span>
+  );
+}
+
+export function MealChip({ meal }: { meal: string }) {
+  if (!meal) return null;
+  return <span className={/half|hb|نصف/i.test(meal) ? "ltc-meal hb" : "ltc-meal"}>{meal}</span>;
+}
+
+const humanize = (k: string) => k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+export function Amenity({ k }: { k: string }) {
+  const { lang } = useLang();
+  const Icon = AMENITY_ICON[k] ?? Check;
+  return (
+    <span>
+      <Icon size={15} aria-hidden />{" "}
+      {lang === "ar" ? (AMENITY_LABEL[k] ?? humanize(k)) : humanize(k)}
+    </span>
+  );
+}
+
+export function PriceGrid({ p, order = CARD_OCC }: { p: SitePeriod; order?: Occ[] }) {
+  const { lang } = useLang();
+  const cols = order.filter((k) => p[k] != null);
+  return (
+    <div className="ltc-grid">
+      {cols.map((k) => (
+        <div key={k}>
+          <small>{k.toUpperCase()}</small>
+          <b className="num">{money(p[k])}</b>
+          <em>{cur(p.currency, lang)}</em>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Span({ p }: { p: Pick<SitePeriod, "from" | "to"> }) {
+  return (
+    <span className="ltc-span">
+      <CalendarDays size={14} aria-hidden />
+      <span className="num">
+        {dayLabel(p.from)} – {dayLabel(p.to)}
+      </span>
+    </span>
+  );
+}
+
+export function HotelCard({
+  h,
+  shown,
+  picture,
+  actions,
+}: {
+  h: SiteHotel;
+  shown: SitePeriod | undefined;
+  picture: string;
+  actions: ReactNode;
+}) {
+  const { lang } = useLang();
+  return (
+    <article className="ltc-card">
+      <div className="pic">{picture && <img src={picture} alt={h.name} loading="lazy" />}</div>
+      <div style={{ minWidth: 0 }}>
+        <h3>
+          {h.name} <Stars n={h.stars} />
+        </h3>
+        <MealChip meal={shown?.meal || h.meal_plan} />
+        <div className="ltc-amen">
+          <span>
+            <MapPin size={15} aria-hidden /> {destName(h.destination, lang)}
+          </span>
+          {h.amenities.slice(0, 4).map((a) => (
+            <Amenity key={a} k={a} />
+          ))}
+        </div>
+      </div>
+      <div className="ltc-prices">
+        {shown ? (
+          <>
+            <Span p={shown} />
+            <PriceGrid p={shown} />
+          </>
+        ) : null}
+      </div>
+      <div className="ltc-actions">{actions}</div>
+    </article>
+  );
+}
+
+export function RatesTable({
+  periods,
+  today,
+  onPick,
+}: {
+  periods: SitePeriod[];
+  today: string;
+  onPick?: (p: SitePeriod) => void;
+}) {
+  const { t, lang } = useLang();
+  const cols = TABLE_OCC.filter((k) => periods.some((p) => p[k] != null));
+  const currencies = [...new Set(periods.map((p) => p.currency))];
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table className="ltc-table">
+        <thead>
+          <tr>
+            <th>{t("period")}</th>
+            {cols.map((k) => (
+              <th key={k}>
+                {k.toUpperCase()}
+                <small>{t(k)}</small>
+              </th>
+            ))}
+            <th>{t("notes")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {periods.map((p, i) => {
+            const st = periodState(p, today);
+            const note = [p.notes, p.child_policy, p.extra_charges].filter(Boolean);
+            return (
+              <tr
+                key={i}
+                className={note.length ? "alt" : st === "current" ? "cur" : ""}
+                onClick={onPick ? () => onPick(p) : undefined}
+              >
+                <td>
+                  <span className="num">
+                    {dmy(p.from)} → {dmy(p.to)}
+                  </span>
+                  {(p.room || p.meal) && (
+                    <span className="room">{[p.room, p.meal].filter(Boolean).join(" · ")}</span>
+                  )}
+                  {st === "upcoming" && (
+                    <span className="room">
+                      {t("upcoming")} <span className="num">{dayLabel(p.from)}</span>
+                    </span>
+                  )}
+                </td>
+                {cols.map((k) => (
+                  <td key={k} className="p">
+                    <span className="num">{money(p[k])}</span>
+                    {currencies.length > 1 || p[k] != null ? (
+                      <span className="room">{cur(p.currency, lang)}</span>
+                    ) : null}
+                  </td>
+                ))}
+                <td style={{ textAlign: "start", fontSize: 13 }}>
+                  {note.length ? note.map((n, j) => <div key={j}>• {n}</div>) : "—"}
+                  {(p.weekend != null || p.holiday != null) && (
+                    <div className="room">
+                      {p.weekend != null && `${t("weekend")}: ${money(p.weekend)} `}
+                      {p.holiday != null && `${t("holiday")}: ${money(p.holiday)}`}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

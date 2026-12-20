@@ -57,6 +57,10 @@ import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_authenticated/company-expenses'
 import { Route as AuthenticatedCompanyPositionRouteImport } from './routes/_authenticated/company-position'
 import { Route as AuthenticatedCompletedRouteImport } from './routes/_authenticated/completed'
+import { Route as AuthenticatedCorporateB2bRouteImport } from './routes/_authenticated/corporate-b2b'
+import { Route as AuthenticatedCorporateB2bAddRouteImport } from './routes/_authenticated/corporate-b2b-add'
+import { Route as AuthenticatedCorporateB2bHotelRouteImport } from './routes/_authenticated/corporate-b2b-hotel'
+import { Route as AuthenticatedCorporateB2bSettingsRouteImport } from './routes/_authenticated/corporate-b2b-settings'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedCustodiesRouteImport } from './routes/_authenticated/custodies'
 import { Route as AuthenticatedCustomerRouteImport } from './routes/_authenticated/customer'
@@ -396,6 +400,30 @@ const AuthenticatedCompletedRoute = AuthenticatedCompletedRouteImport.update({
   path: '/completed',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCorporateB2bRoute =
+  AuthenticatedCorporateB2bRouteImport.update({
+    id: '/corporate-b2b',
+    path: '/corporate-b2b',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCorporateB2bAddRoute =
+  AuthenticatedCorporateB2bAddRouteImport.update({
+    id: '/corporate-b2b-add',
+    path: '/corporate-b2b-add',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCorporateB2bHotelRoute =
+  AuthenticatedCorporateB2bHotelRouteImport.update({
+    id: '/corporate-b2b-hotel',
+    path: '/corporate-b2b-hotel',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCorporateB2bSettingsRoute =
+  AuthenticatedCorporateB2bSettingsRouteImport.update({
+    id: '/corporate-b2b-settings',
+    path: '/corporate-b2b-settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
   id: '/crm',
   path: '/crm',
@@ -877,6 +905,10 @@ export interface FileRoutesByFullPath {
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
   '/company-position': typeof AuthenticatedCompanyPositionRoute
   '/completed': typeof AuthenticatedCompletedRoute
+  '/corporate-b2b': typeof AuthenticatedCorporateB2bRoute
+  '/corporate-b2b-add': typeof AuthenticatedCorporateB2bAddRoute
+  '/corporate-b2b-hotel': typeof AuthenticatedCorporateB2bHotelRoute
+  '/corporate-b2b-settings': typeof AuthenticatedCorporateB2bSettingsRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/custodies': typeof AuthenticatedCustodiesRoute
   '/customer': typeof AuthenticatedCustomerRoute
@@ -1005,6 +1037,10 @@ export interface FileRoutesByTo {
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
   '/company-position': typeof AuthenticatedCompanyPositionRoute
   '/completed': typeof AuthenticatedCompletedRoute
+  '/corporate-b2b': typeof AuthenticatedCorporateB2bRoute
+  '/corporate-b2b-add': typeof AuthenticatedCorporateB2bAddRoute
+  '/corporate-b2b-hotel': typeof AuthenticatedCorporateB2bHotelRoute
+  '/corporate-b2b-settings': typeof AuthenticatedCorporateB2bSettingsRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/custodies': typeof AuthenticatedCustodiesRoute
   '/customer': typeof AuthenticatedCustomerRoute
@@ -1136,6 +1172,10 @@ export interface FileRoutesById {
   '/_authenticated/company-expenses': typeof AuthenticatedCompanyExpensesRoute
   '/_authenticated/company-position': typeof AuthenticatedCompanyPositionRoute
   '/_authenticated/completed': typeof AuthenticatedCompletedRoute
+  '/_authenticated/corporate-b2b': typeof AuthenticatedCorporateB2bRoute
+  '/_authenticated/corporate-b2b-add': typeof AuthenticatedCorporateB2bAddRoute
+  '/_authenticated/corporate-b2b-hotel': typeof AuthenticatedCorporateB2bHotelRoute
+  '/_authenticated/corporate-b2b-settings': typeof AuthenticatedCorporateB2bSettingsRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/custodies': typeof AuthenticatedCustodiesRoute
   '/_authenticated/customer': typeof AuthenticatedCustomerRoute
@@ -1266,6 +1306,10 @@ export interface FileRouteTypes {
     | '/company-expenses'
     | '/company-position'
     | '/completed'
+    | '/corporate-b2b'
+    | '/corporate-b2b-add'
+    | '/corporate-b2b-hotel'
+    | '/corporate-b2b-settings'
     | '/crm'
     | '/custodies'
     | '/customer'
@@ -1394,6 +1438,10 @@ export interface FileRouteTypes {
     | '/company-expenses'
     | '/company-position'
     | '/completed'
+    | '/corporate-b2b'
+    | '/corporate-b2b-add'
+    | '/corporate-b2b-hotel'
+    | '/corporate-b2b-settings'
     | '/crm'
     | '/custodies'
     | '/customer'
@@ -1524,6 +1572,10 @@ export interface FileRouteTypes {
     | '/_authenticated/company-expenses'
     | '/_authenticated/company-position'
     | '/_authenticated/completed'
+    | '/_authenticated/corporate-b2b'
+    | '/_authenticated/corporate-b2b-add'
+    | '/_authenticated/corporate-b2b-hotel'
+    | '/_authenticated/corporate-b2b-settings'
     | '/_authenticated/crm'
     | '/_authenticated/custodies'
     | '/_authenticated/customer'
@@ -1954,6 +2006,34 @@ declare module '@tanstack/react-router' {
       path: '/completed'
       fullPath: '/completed'
       preLoaderRoute: typeof AuthenticatedCompletedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/corporate-b2b': {
+      id: '/_authenticated/corporate-b2b'
+      path: '/corporate-b2b'
+      fullPath: '/corporate-b2b'
+      preLoaderRoute: typeof AuthenticatedCorporateB2bRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/corporate-b2b-add': {
+      id: '/_authenticated/corporate-b2b-add'
+      path: '/corporate-b2b-add'
+      fullPath: '/corporate-b2b-add'
+      preLoaderRoute: typeof AuthenticatedCorporateB2bAddRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/corporate-b2b-hotel': {
+      id: '/_authenticated/corporate-b2b-hotel'
+      path: '/corporate-b2b-hotel'
+      fullPath: '/corporate-b2b-hotel'
+      preLoaderRoute: typeof AuthenticatedCorporateB2bHotelRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/corporate-b2b-settings': {
+      id: '/_authenticated/corporate-b2b-settings'
+      path: '/corporate-b2b-settings'
+      fullPath: '/corporate-b2b-settings'
+      preLoaderRoute: typeof AuthenticatedCorporateB2bSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/crm': {
@@ -2550,6 +2630,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCompanyExpensesRoute: typeof AuthenticatedCompanyExpensesRoute
   AuthenticatedCompanyPositionRoute: typeof AuthenticatedCompanyPositionRoute
   AuthenticatedCompletedRoute: typeof AuthenticatedCompletedRoute
+  AuthenticatedCorporateB2bRoute: typeof AuthenticatedCorporateB2bRoute
+  AuthenticatedCorporateB2bAddRoute: typeof AuthenticatedCorporateB2bAddRoute
+  AuthenticatedCorporateB2bHotelRoute: typeof AuthenticatedCorporateB2bHotelRoute
+  AuthenticatedCorporateB2bSettingsRoute: typeof AuthenticatedCorporateB2bSettingsRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedCustodiesRoute: typeof AuthenticatedCustodiesRoute
   AuthenticatedCustomerRoute: typeof AuthenticatedCustomerRoute
@@ -2649,6 +2733,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCompanyExpensesRoute: AuthenticatedCompanyExpensesRoute,
   AuthenticatedCompanyPositionRoute: AuthenticatedCompanyPositionRoute,
   AuthenticatedCompletedRoute: AuthenticatedCompletedRoute,
+  AuthenticatedCorporateB2bRoute: AuthenticatedCorporateB2bRoute,
+  AuthenticatedCorporateB2bAddRoute: AuthenticatedCorporateB2bAddRoute,
+  AuthenticatedCorporateB2bHotelRoute: AuthenticatedCorporateB2bHotelRoute,
+  AuthenticatedCorporateB2bSettingsRoute:
+    AuthenticatedCorporateB2bSettingsRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedCustodiesRoute: AuthenticatedCustodiesRoute,
   AuthenticatedCustomerRoute: AuthenticatedCustomerRoute,

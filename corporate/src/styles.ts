@@ -66,19 +66,18 @@ export const CSS = `
 
 /* search */
 .ltc-search{position:relative;z-index:2;margin:-46px 28px 0;background:#fff;border-radius:20px;padding:16px 18px;
-  box-shadow:0 14px 40px rgba(6,40,56,.14);display:grid;grid-template-columns:1.25fr 1.25fr 1fr 1fr .8fr .8fr auto;gap:12px;align-items:end}
+  box-shadow:0 14px 40px rgba(6,40,56,.14);display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:12px;align-items:end}
 .ltc-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .ltc-field label,.ltc-field .lbl{font-size:13px;font-weight:700;color:var(--ink);display:flex;gap:6px;align-items:center}
 .ltc-field input,.ltc-field select{height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;
   font-size:15px;width:100%;min-width:0}
-.ltc-field input:focus,.ltc-field select:focus,.ltc-form textarea:focus{outline:2px solid rgba(25,201,174,.45);border-color:var(--teal2)}
+.ltc-field select:focus{outline:2px solid rgba(25,201,174,.45);border-color:var(--teal2)}
 .ltc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:12px;
   border:1px solid transparent;font-weight:700;font-size:15px;white-space:nowrap}
 .ltc-btn.primary{background:linear-gradient(180deg,#14806f,#0d6d60);color:#fff}
 .ltc-btn.primary:hover{filter:brightness(1.07)}
 .ltc-btn.ghost{background:#fff;border-color:#b8d8d2;color:#0d6d60}
 .ltc-btn.ghost:hover{background:var(--tealSoft)}
-.ltc-btn.wa{background:#1fa463;color:#fff}
 .ltc-btn.sm{height:38px;padding:0 14px;font-size:14px;border-radius:10px}
 .ltc-btn[disabled]{opacity:.55;cursor:not-allowed}
 
@@ -150,23 +149,11 @@ export const CSS = `
 .ltc-ph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:14px}
 .ltc-ph-grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
 
-/* booking form */
-.ltc-modal{position:fixed;inset:0;z-index:60;background:rgba(2,20,30,.55);display:grid;place-items:center;padding:16px}
-.ltc-dialog{width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.3)}
-.ltc-dialog h2{margin:0 0 14px;font-size:21px;display:flex;justify-content:space-between;align-items:center}
-.ltc-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.ltc-form .full{grid-column:1/-1}
-.ltc-form textarea{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:72px;resize:vertical}
-.ltc-form .req{color:#d33}
-.ltc-err{grid-column:1/-1;color:#c62828;font-size:14px;font-weight:600}
-.ltc-ok{border-radius:14px;background:#e7f7ef;color:#11663e;padding:14px;font-weight:600;line-height:1.8}
-.ltc-x{border:0;background:#f1f5f6;border-radius:10px;width:36px;height:36px;display:grid;place-items:center}
-
 [dir=ltr] .ltc .flip{transform:scaleX(-1)}
 
 /* responsive */
 .ltc-menu{display:none}
-@media (max-width:1280px){.ltc-search{grid-template-columns:repeat(3,minmax(0,1fr))}.ltc-search .ltc-btn{grid-column:1/-1}
+@media (max-width:1280px){
   .ltc-card{grid-template-columns:240px minmax(0,1fr);}.ltc-card .ltc-prices,.ltc-card .ltc-actions{grid-column:span 1}
   .ltc-actions{flex-direction:row;flex-wrap:wrap;align-self:end}}
 @media (max-width:1024px){.ltc-layout{grid-template-columns:1fr}
@@ -177,12 +164,12 @@ export const CSS = `
     background:rgba(3,30,46,.45);color:#fff}
   .ltc-hp{grid-template-columns:1fr}
   .ltc-place{position:static;margin-top:14px}}
-@media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}
+@media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.ltc-search .ltc-btn{grid-column:1/-1}
   .ltc-body{padding:20px 12px 32px}
   .ltc-card{grid-template-columns:1fr;gap:12px}.ltc-card .pic{height:190px}
   .ltc-prices{align-items:stretch}.ltc-actions{flex-direction:row}.ltc-actions .ltc-btn{flex:1}
   .ltc-grid b{font-size:19px}.ltc-dests button{min-width:104px;height:76px;font-size:14px}
-  .ltc-form{grid-template-columns:1fr}.ltc-chips{grid-template-columns:1fr}
+  .ltc-chips{grid-template-columns:1fr}
   .ltc-table{font-size:13px}.ltc-table td,.ltc-table th{padding:8px 6px}.ltc-table td.p{font-size:15px}}
 @media print{.ltc-side,.ltc-hero,.ltc-search,.ltc-foot,.ltc-back,.ltc-tabs,.ltc-thumbs,.ltc-gal .nav{display:none!important}
   .ltc-layout{display:block}.ltc{background:#fff}}

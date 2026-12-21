@@ -1,23 +1,8 @@
 // Hotel details: gallery, facts, amenities, and tabs — contract rates (live periods only), hotel info, child policy,
-// gallery. With travel dates, the periods that cover the stay are marked and listed first.
+// gallery.
 import { useMemo, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  MapPin,
-  MessageCircle,
-  Printer,
-  UtensilsCrossed,
-} from "lucide-react";
-import {
-  dayLabel,
-  livePeriods,
-  nightsBetween,
-  periodsForStay,
-  uncoveredNights,
-  type SiteHotel,
-} from "../../src/features/corporate/model";
+import { ChevronLeft, ChevronRight, Clock, MapPin, Printer, UtensilsCrossed } from "lucide-react";
+import { livePeriods, type SiteHotel } from "../../src/features/corporate/model";
 import { useLang } from "./i18n";
 import { Amenity, MealChip, RatesTable, Stars, destName } from "./parts";
 
@@ -27,16 +12,10 @@ export function HotelPage({
   h,
   today,
   photo,
-  arrival,
-  departure,
-  onBook,
 }: {
   h: SiteHotel;
   today: string;
   photo: (p: string) => string;
-  arrival?: string;
-  departure?: string;
-  onBook?: () => void;
 }) {
   const { t, lang } = useLang();
   const pics = useMemo(() => {
@@ -46,9 +25,6 @@ export function HotelPage({
   const [i, setI] = useState(0);
   const [tab, setTab] = useState<Tab>("rates");
   const live = livePeriods(h.periods, today);
-  const stay = arrival ? periodsForStay(h.periods, today, arrival, departure) : [];
-  const ordered = stay.length ? [...stay, ...live.filter((p) => !stay.includes(p))] : live;
-  const miss = arrival && departure ? uncoveredNights(h.periods, today, arrival, departure) : 0;
   const kids = [h.child_policy, ...live.map((p) => p.child_policy)].filter(Boolean);
   const go = (d: number) => setI((x) => (x + d + pics.length) % Math.max(1, pics.length));
 
@@ -115,20 +91,6 @@ export function HotelPage({
               {h.check_out || "—"}
             </div>
           )}
-          {arrival && departure && (
-            <div className="ltc-box">
-              <b>{t("stay")}:</b>{" "}
-              <span className="num">
-                {dayLabel(arrival)} → {dayLabel(departure)}
-              </span>{" "}
-              ({nightsBetween(arrival, departure)} {t("nights")})
-              {miss > 0 && (
-                <div style={{ color: "#b45309", marginTop: 4 }}>
-                  {miss} {t("uncovered")}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
@@ -154,8 +116,8 @@ export function HotelPage({
       </div>
 
       {tab === "rates" &&
-        (ordered.length ? (
-          <RatesTable periods={ordered} today={today} />
+        (live.length ? (
+          <RatesTable periods={live} today={today} />
         ) : (
           <p className="ltc-empty">{t("noRates")}</p>
         ))}
@@ -217,9 +179,6 @@ export function HotelPage({
       )}
 
       <div className="ltc-foot">
-        <button type="button" className="ltc-btn wa" onClick={onBook} disabled={!onBook}>
-          <MessageCircle size={18} /> {t("bookWa")}
-        </button>
         <button type="button" className="ltc-btn ghost" onClick={() => window.print()}>
           <Printer size={18} /> {t("toPrint")}
         </button>

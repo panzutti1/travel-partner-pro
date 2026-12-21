@@ -102,42 +102,89 @@ export function Span({ p }: { p: Pick<SitePeriod, "from" | "to"> }) {
 
 export function HotelCard({
   h,
-  shown,
+  periods,
   picture,
   actions,
 }: {
   h: SiteHotel;
-  shown: SitePeriod | undefined;
+  periods: SitePeriod[];
   picture: string;
   actions: ReactNode;
 }) {
-  const { lang } = useLang();
+  const { lang, t } = useLang();
+  const cols = (["sgl", "dbl", "tpl", "quad"] as const).filter((k) =>
+    periods.some((p) => p[k] != null),
+  );
+  const currencies = [...new Set(periods.map((p) => p.currency))];
+  const currency = currencies.length === 1 ? cur(currencies[0]!, lang) : "";
+  const scrollable = periods.length > 4;
+  const label = `${t("perNight")} · ${h.name}`;
+
   return (
     <article className="ltc-card">
       <div className="pic">{picture && <img src={picture} alt={h.name} loading="lazy" />}</div>
-      <div style={{ minWidth: 0 }}>
+      <div className="ltc-card-info">
         <h3>
           {h.name} <Stars n={h.stars} />
         </h3>
-        <MealChip meal={shown?.meal || h.meal_plan} />
-        <div className="ltc-amen">
-          <span>
-            <MapPin size={15} aria-hidden /> {destName(h.destination, lang)}
-          </span>
-          {h.amenities.slice(0, 4).map((a) => (
-            <Amenity key={a} k={a} />
-          ))}
+        <div className="ltc-card-location">
+          <MapPin size={15} aria-hidden /> {destName(h.destination, lang)}
         </div>
+        <MealChip meal={h.meal_plan || periods[0]?.meal || ""} />
+        <div className="ltc-actions">{actions}</div>
       </div>
-      <div className="ltc-prices">
-        {shown ? (
-          <>
-            <Span p={shown} />
-            <PriceGrid p={shown} />
-          </>
-        ) : null}
+      <div className="ltc-card-rates">
+        <div
+          className={scrollable ? "ltc-periods ltc-periods-scroll" : "ltc-periods"}
+          tabIndex={scrollable ? 0 : undefined}
+          role={scrollable ? "region" : undefined}
+          aria-label={scrollable ? label : undefined}
+        >
+          <table aria-label={label}>
+            <thead>
+              <tr>
+                <th scope="col">
+                  {t("period")} {currency && <small>({currency})</small>}
+                </th>
+                {cols.map((k) => (
+                  <th key={k} scope="col">
+                    <abbr title={t(k)}>{k.toUpperCase()}</abbr>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {periods.map((p, i) => {
+                const rateInfo = [
+                  p.room,
+                  p.meal !== h.meal_plan ? p.meal : "",
+                  !currency ? cur(p.currency, lang) : "",
+                ].filter(Boolean);
+                return (
+                  <tr key={i}>
+                    <th scope="row">
+                      <span className="ltc-period-date num" dir="ltr">
+                        <time dateTime={p.from}>{dayLabel(p.from)}</time>
+                        {" – "}
+                        <time dateTime={p.to}>{dayLabel(p.to)}</time>
+                      </span>
+                      {rateInfo.length > 0 && <small>{rateInfo.join(" · ")}</small>}
+                    </th>
+                    {cols.map((k) => (
+                      <td key={k} className="num">{money(p[k])}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {scrollable && (
+          <p className="ltc-period-hint">
+            {periods.length} {t("periodCount")} · {t("scrollPeriods")}
+          </p>
+        )}
       </div>
-      <div className="ltc-actions">{actions}</div>
     </article>
   );
 }

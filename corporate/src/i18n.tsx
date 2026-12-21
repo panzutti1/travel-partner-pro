@@ -34,6 +34,8 @@ const W = {
   childPolicy: ["سياسات الأطفال", "Child policy"],
   gallery: ["معرض الصور", "Gallery"],
   period: ["الفترة", "Period"],
+  periodCount: ["فترة", "rate periods"],
+  scrollPeriods: ["مرّر لعرض باقي الفترات", "Scroll for more periods"],
   notes: ["ملاحظات", "Notes"],
   extraCharges: ["رسوم إضافية", "Additional charges"],
   important: ["ملاحظات مهمة", "Important notes"],

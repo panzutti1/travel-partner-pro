@@ -1,6 +1,4 @@
-// «أرقام التواصل» (owner 2026-12-20): management and financial numbers shown in the corporate site's side menu, and
-// reservation staff by area — a booking request's WhatsApp goes to the person in charge of the hotel's area (or of
-// the hotel itself, e.g. the Hawaii / Rewaya group). Saved as one list (corp_contacts_save).
+// Manage the contact cards shown in the Corporate portal.
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { corpContactsQuery, corpKeys, saveContacts } from "./api";
 import { KIND_LABEL, waDigits, type Contact, type ContactKind } from "./model";
 
-const KINDS: ContactKind[] = ["management", "reservation", "financial"];
+const KINDS: ContactKind[] = ["reservation", "management", "financial"];
 
 export function ContactsEditor() {
   const q = useQuery(corpContactsQuery);
@@ -75,6 +73,7 @@ export function ContactsEditor() {
                     phone: "",
                     whatsapp: "",
                     note: "",
+                    show_on_site: k === "reservation",
                     destinations: [],
                     hotels: [],
                   },
@@ -86,8 +85,7 @@ export function ContactsEditor() {
           </div>
           {k === "reservation" && (
             <p className="text-xs text-muted-foreground">
-              طلب الحجز بيروح على واتساب موظف الحجوزات المسؤول عن الفندق نفسه، ولو مفيش فعلى المسؤول
-              عن منطقته، ولو مفيش فعلى رقم الواتساب العام اللي فوق.
+              الأسماء اللي عليها علامة «يظهر على الموقع» بتظهر في Reservation Team فوق دعم الشركات.
             </p>
           )}
           {k !== "reservation" && (
@@ -118,8 +116,8 @@ export function ContactsEditor() {
                     className={cn(r.phone && !waDigits(r.phone) && "border-red-500")}
                   />
                   <Input
-                    aria-label="ملاحظة"
-                    placeholder="ملاحظة"
+                    aria-label={k === "reservation" ? "التخصص الظاهر" : "ملاحظة"}
+                    placeholder={k === "reservation" ? "المنطقة أو مجموعة الفنادق" : "ملاحظة"}
                     value={r.note}
                     onChange={(e) => set(i, { note: e.target.value })}
                   />
@@ -154,6 +152,14 @@ export function ContactsEditor() {
                   </div>
                   {k === "reservation" && (
                     <div className="flex flex-wrap gap-2 sm:col-span-4">
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={r.show_on_site ?? false}
+                          onChange={(e) => set(i, { show_on_site: e.target.checked })}
+                        />
+                        يظهر على الموقع
+                      </label>
                       <Pick
                         label="المناطق"
                         options={q.data!.destinations}

@@ -144,7 +144,12 @@ export type SitePerson = {
   whatsapp: string;
   note: string;
 };
-export type Contact = SitePerson & { id?: string; destinations: string[]; hotels: string[] };
+export type Contact = SitePerson & {
+  id?: string;
+  destinations: string[];
+  hotels: string[];
+  show_on_site?: boolean;
+};
 export const KIND_LABEL: Record<ContactKind, string> = {
   management: "الإدارة",
   reservation: "الحجوزات",

@@ -88,11 +88,11 @@ export const CSS = `
 .ltc-bar .tools{display:flex;gap:10px;align-items:center}
 .ltc-bar select{height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
 .ltc-note{font-size:13px;color:var(--muted);margin:-6px 0 12px}
-.ltc-card{display:grid;grid-template-columns:300px minmax(0,1fr) auto auto;gap:18px;align-items:center;background:var(--card);
+.ltc-card{display:grid;grid-template-columns:clamp(120px, 16vw, 240px) minmax(160px,.65fr) minmax(0,1.6fr);gap:18px;align-items:center;background:var(--card);
   border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:14px;box-shadow:0 2px 10px rgba(6,40,56,.04)}
-.ltc-card .pic{position:relative;height:140px;border-radius:12px;overflow:hidden;background:#d9e6e9}
+.ltc-card .pic{position:relative;height:134px;border-radius:12px;overflow:hidden;background:#d9e6e9}
 .ltc-card .pic img{width:100%;height:100%;object-fit:cover;display:block}
-.ltc-card h3{margin:0;font-size:22px;font-weight:800;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ltc-card h3{margin:0;font-size:20px;font-weight:800;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .ltc-stars{color:var(--gold);letter-spacing:2px;font-size:16px}
 .ltc-meal{display:inline-block;margin-top:8px;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;
   background:#e2f6e9;color:#14834a}
@@ -109,7 +109,25 @@ export const CSS = `
 .ltc-grid small{display:block;font-size:12px;font-weight:700;color:#4b6470;border-bottom:1px solid var(--line);padding-bottom:4px;margin:0 -10px 6px}
 .ltc-grid b{display:block;font-size:22px;color:#11806f;font-weight:800;line-height:1.1}
 .ltc-grid em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
-.ltc-actions{display:flex;flex-direction:column;gap:8px;min-width:150px}
+.ltc-card-info,.ltc-card-rates{min-width:0}
+.ltc-card-location{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:13px;color:var(--muted)}
+.ltc-actions{margin-top:8px}
+.ltc-periods{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ltc-periods-scroll{max-height:172px;overflow:auto;overscroll-behavior-y:contain}
+.ltc-periods-scroll:focus-visible{outline:2px solid #0d6d60;outline-offset:2px}
+.ltc-periods table{width:100%;border-spacing:0;font-size:13px;text-align:center}
+.ltc-periods thead th{position:sticky;top:0;background:#f4f8f9;color:#3d5560;font-weight:800;z-index:1}
+.ltc-periods th,.ltc-periods td{padding:5px 8px;border-inline-start:1px solid var(--line)}
+.ltc-periods tr>:first-child{border-inline-start:0}
+.ltc-periods tbody tr>*{border-top:1px solid var(--line)}
+.ltc-periods tbody th{font-size:12px;font-weight:600}
+.ltc-periods tbody td{color:#0d6d60;font-size:15px;font-weight:800;white-space:nowrap}
+.ltc-periods small{color:var(--muted);font-size:11px;font-weight:600}
+.ltc-periods tbody small{display:block}
+.ltc-periods abbr{text-decoration:none}
+.ltc-period-date{display:block}
+.ltc-period-date time{white-space:nowrap}
+.ltc-period-hint{margin:4px 0 0;color:var(--muted);font-size:11px}
 .ltc-empty{background:#fff;border:1px dashed var(--line);border-radius:var(--radius);padding:40px;text-align:center;color:var(--muted)}
 
 /* hotel page */
@@ -153,9 +171,9 @@ export const CSS = `
 
 /* responsive */
 .ltc-menu{display:none}
-@media (max-width:1280px){
-  .ltc-card{grid-template-columns:240px minmax(0,1fr);}.ltc-card .ltc-prices,.ltc-card .ltc-actions{grid-column:span 1}
-  .ltc-actions{flex-direction:row;flex-wrap:wrap;align-self:end}}
+@media (max-width:1280px){.ltc-card{grid-template-columns:132px minmax(150px,.65fr) minmax(0,1.6fr);gap:12px}}
+@media (min-width:1025px) and (max-width:1140px){
+  .ltc-card{grid-template-columns:132px minmax(0,1fr)}.ltc-card-rates{grid-column:1/-1}}
 @media (max-width:1024px){.ltc-layout{grid-template-columns:1fr}
   .ltc-side{position:fixed;inset-block:0;inset-inline-start:0;width:280px;z-index:50;transform:translateX(105%);transition:transform .2s}
   [dir=ltr] .ltc-side{transform:translateX(-105%)}
@@ -166,8 +184,10 @@ export const CSS = `
   .ltc-place{position:static;margin-top:14px}}
 @media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.ltc-search .ltc-btn{grid-column:1/-1}
   .ltc-body{padding:20px 12px 32px}
-  .ltc-card{grid-template-columns:1fr;gap:12px}.ltc-card .pic{height:190px}
-  .ltc-prices{align-items:stretch}.ltc-actions{flex-direction:row}.ltc-actions .ltc-btn{flex:1}
+  .ltc-card{grid-template-columns:98px minmax(0,1fr);gap:8px}.ltc-card .pic{height:92px}
+  .ltc-card-rates{grid-column:1/-1}.ltc-card h3{font-size:17px}
+  .ltc-periods th,.ltc-periods td{padding:4px}
+  .ltc-periods tbody td{font-size:13px}
   .ltc-grid b{font-size:19px}.ltc-dests button{min-width:104px;height:76px;font-size:14px}
   .ltc-chips{grid-template-columns:1fr}
   .ltc-table{font-size:13px}.ltc-table td,.ltc-table th{padding:8px 6px}.ltc-table td.p{font-size:15px}}

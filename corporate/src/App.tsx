@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  periodsForStay,
+  livePeriods,
   type SiteCatalog,
   type SiteHotel,
 } from "../../src/features/corporate/model";
@@ -359,12 +359,14 @@ function Results({ cat, q }: { cat: SiteCatalog; q: Query }) {
     .filter((h) => (!q.d || h.destination === q.d) && (!q.h || h.slug === q.h))
     .map((h) => ({
       h,
-      shown: periodsForStay(h.periods, cat.today)[0],
+      periods: livePeriods(h.periods, cat.today),
     }));
-  const priced = rows.filter((r) => r.shown);
+  const priced = rows.filter((r) => r.periods.length > 0);
   const hidden = rows.length - priced.length;
-  const key = (r: (typeof priced)[number]) =>
-    r.shown?.dbl ?? r.shown?.sgl ?? r.shown?.tpl ?? r.shown?.quad ?? 0;
+  const key = (r: (typeof priced)[number]) => {
+    const p = r.periods[0];
+    return p?.dbl ?? p?.sgl ?? p?.tpl ?? p?.quad ?? 0;
+  };
   if (sort === "low") priced.sort((a, b) => key(a) - key(b));
   if (sort === "high") priced.sort((a, b) => key(b) - key(a));
   if (sort === "stars") priced.sort((a, b) => (b.h.stars ?? 0) - (a.h.stars ?? 0));
@@ -397,11 +399,11 @@ function Results({ cat, q }: { cat: SiteCatalog; q: Query }) {
       )}
       {!cat.hotels.length && <p className="ltc-empty">{t("noHotels")}</p>}
       {cat.hotels.length > 0 && !priced.length && <p className="ltc-empty">{t("noRates")}</p>}
-      {priced.map(({ h, shown }) => (
+      {priced.map(({ h, periods }) => (
         <HotelCard
           key={h.slug}
           h={h}
-          shown={shown}
+          periods={periods}
           picture={photoUrl(h.card)}
           actions={
             <Link to={`/hotel/${h.slug}${toSearch(q)}`} className="ltc-btn ghost sm">

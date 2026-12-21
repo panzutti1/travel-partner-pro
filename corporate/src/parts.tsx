@@ -1,6 +1,6 @@
 // Pieces shared by the site pages and the system's preview: prices grid, amenities, hotel card, rates table.
-import { CalendarDays, Check, MapPin } from "lucide-react";
-import type { ReactNode } from "react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AMENITY_ICON } from "../../src/features/hotels/amenity-icons";
 import { AMENITY_LABEL } from "../../src/features/hotels/profile";
 import {
@@ -12,6 +12,7 @@ import {
   type SiteHotel,
   type SitePeriod,
 } from "../../src/features/corporate/model";
+import { getHotel, photoUrl } from "./api";
 import { useLang, type Lang } from "./i18n";
 
 const foldAr = (s: string) =>
@@ -100,6 +101,78 @@ export function Span({ p }: { p: Pick<SitePeriod, "from" | "to"> }) {
   );
 }
 
+function CardGallery({ h, picture }: { h: SiteHotel; picture: string }) {
+  const { t, lang } = useLang();
+  const node = useRef<HTMLDivElement>(null);
+  const [details, setDetails] = useState<SiteHotel | null>(null);
+  const [index, setIndex] = useState(0);
+  const slug = h.slug;
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void getHotel(slug).then(
+        (data) => { if (!cancelled) setDetails(data); },
+        () => {},
+      );
+    };
+    const element = node.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      load();
+      return () => { cancelled = true; };
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      load();
+    }, { rootMargin: "120px" });
+    observer.observe(element);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [slug]);
+
+  const gallery = details?.slug === slug ? details : h;
+  const pics = [...new Set([
+    picture,
+    ...[gallery.hero, ...(gallery.gallery ?? []), gallery.beach].map(photoUrl),
+  ].filter(Boolean))];
+  const current = Math.min(index, pics.length - 1);
+  const move = (distance: number) => setIndex((current + distance + pics.length) % pics.length);
+  const start = Math.min(Math.max(0, index - 1), Math.max(0, pics.length - 3));
+  const rtl = lang === "ar";
+  const previous = rtl ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />;
+  const next = rtl ? <ChevronLeft size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />;
+
+  return (
+    <div ref={node} className="pic ltc-card-gallery" role="group" aria-label={`${t("gallery")} · ${h.name}`}>
+      {pics[current] && <img src={pics[current]} alt={h.name} loading="lazy" />}
+      {pics.length > 1 && (
+        <>
+          <button type="button" className="ltc-pic-arrow prev" aria-label={t("previousPhoto")} onClick={() => move(-1)}>
+            {previous}
+          </button>
+          <button type="button" className="ltc-pic-arrow next" aria-label={t("nextPhoto")} onClick={() => move(1)}>
+            {next}
+          </button>
+          <div className="ltc-pic-thumbs">
+            {pics.slice(start, start + 3).map((src, offset) => {
+              const i = start + offset;
+              return (
+                <button type="button" key={src} aria-label={`${t("photoNumber")} ${i + 1} / ${pics.length}`}
+                  aria-pressed={i === current} onClick={() => setIndex(i)}>
+                  <img src={src} alt="" loading="lazy" />
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function HotelCard({
   h,
   periods,
@@ -122,7 +195,7 @@ export function HotelCard({
 
   return (
     <article className="ltc-card">
-      <div className="pic">{picture && <img src={picture} alt={h.name} loading="lazy" />}</div>
+      <CardGallery key={h.slug} h={h} picture={picture} />
       <div className="ltc-card-info">
         <h3>
           {h.name} <Stars n={h.stars} />

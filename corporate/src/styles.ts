@@ -96,6 +96,17 @@ export const CSS = `
   border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:14px;box-shadow:0 2px 10px rgba(6,40,56,.04)}
 .ltc-card .pic{position:relative;height:134px;border-radius:12px;overflow:hidden;background:#d9e6e9}
 .ltc-card .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ltc-card-gallery .ltc-pic-arrow{position:absolute;z-index:1;inset-block-start:43%;transform:translateY(-50%);
+  display:grid;place-items:center;width:29px;height:33px;padding:0;border:1px solid rgba(255,255,255,.55);
+  border-radius:8px;color:#fff;background:rgba(3,36,51,.82)}
+.ltc-pic-arrow.prev{inset-inline-start:4px}
+.ltc-pic-arrow.next{inset-inline-end:4px}
+.ltc-pic-thumbs{position:absolute;inset-inline:0;bottom:0;display:flex;justify-content:center;gap:3px;
+  padding:3px;background:linear-gradient(transparent,rgba(3,36,51,.85))}
+.ltc-card-gallery .ltc-pic-thumbs button{width:29px;height:24px;padding:0;overflow:hidden;border-radius:4px;
+  border:1px solid rgba(255,255,255,.65);background:var(--navy)}
+.ltc-pic-thumbs button[aria-pressed=true]{border:2px solid #fff}
+.ltc-card-gallery button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 .ltc-card h3{margin:0;font-size:20px;font-weight:800;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .ltc-stars{color:var(--gold);letter-spacing:2px;font-size:16px}
 .ltc-meal{display:inline-block;margin-top:8px;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Building2,
+  FileDown,
   Globe,
   Headset,
   Home,
@@ -271,6 +272,21 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
 function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: () => void }) {
   const { t, lang } = useLang();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
+  const exportRows = cat ? filteredRates(cat, q).filter((row) => row.periods.length > 0) : [];
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError(false);
+    try {
+      const { downloadRatesPdf } = await import("./rates-pdf");
+      await downloadRatesPdf(exportRows, lang, q.d || t("allDest"), img("day_beach.jpg"), img("mark.png"));
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  };
   const dests = useMemo(
     () => [...new Set((cat?.hotels ?? []).map((h) => h.destination).filter(Boolean))],
     [cat],
@@ -362,24 +378,37 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
             ))}
           </select>
         </label>
-        <button type="submit" className="ltc-btn primary">
-          <Search size={18} /> {t("search")}
-        </button>
+        <div className="ltc-search-actions">
+          <button type="submit" className="ltc-btn primary">
+            <Search size={18} /> {t("search")}
+          </button>
+          <button
+            type="button"
+            className="ltc-btn ghost"
+            disabled={exporting || exportRows.length === 0}
+            aria-busy={exporting}
+            onClick={() => void exportPdf()}
+          >
+            <FileDown size={18} aria-hidden /> {exporting ? t("exportingPdf") : "Export PDF"}
+          </button>
+        </div>
+        {exportError && <p className="ltc-export-error" role="alert">{t("exportPdfError")}</p>}
       </form>
     </>
   );
 }
 
 type Sort = "pop" | "low" | "high" | "stars";
+function filteredRates(cat: SiteCatalog, q: Query) {
+  return cat.hotels
+    .filter((h) => (!q.d || h.destination === q.d) && (!q.h || h.slug === q.h))
+    .map((h) => ({ h, periods: livePeriods(h.periods, cat.today) }));
+}
+
 function Results({ cat, q }: { cat: SiteCatalog; q: Query }) {
   const { t, lang } = useLang();
   const [sort, setSort] = useState<Sort>("pop");
-  const rows = cat.hotels
-    .filter((h) => (!q.d || h.destination === q.d) && (!q.h || h.slug === q.h))
-    .map((h) => ({
-      h,
-      periods: livePeriods(h.periods, cat.today),
-    }));
+  const rows = filteredRates(cat, q);
   const priced = rows.filter((r) => r.periods.length > 0);
   const hidden = rows.length - priced.length;
   const key = (r: (typeof priced)[number]) => {

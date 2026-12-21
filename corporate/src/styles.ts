@@ -69,6 +69,8 @@ export const CSS = `
 /* search */
 .ltc-search{position:relative;z-index:2;margin:-46px 28px 0;background:#fff;border-radius:20px;padding:16px 18px;
   box-shadow:0 14px 40px rgba(6,40,56,.14);display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:12px;align-items:end}
+.ltc-search-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ltc-export-error{grid-column:1/-1;color:#a52a25;margin:0;font-size:13px}
 .ltc-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .ltc-field label,.ltc-field .lbl{font-size:13px;font-weight:700;color:var(--ink);display:flex;gap:6px;align-items:center}
 .ltc-field input,.ltc-field select{height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;
@@ -184,7 +186,7 @@ export const CSS = `
     background:rgba(3,30,46,.45);color:#fff}
   .ltc-hp{grid-template-columns:1fr}
   .ltc-place{position:static;margin-top:14px}}
-@media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.ltc-search .ltc-btn{grid-column:1/-1}
+@media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.ltc-search-actions{grid-column:1/-1}.ltc-search-actions .ltc-btn{flex:1}
   .ltc-body{padding:20px 12px 32px}
   .ltc-card{grid-template-columns:98px minmax(0,1fr);gap:8px}.ltc-card .pic{height:92px}
   .ltc-card-rates{grid-column:1/-1}.ltc-card h3{font-size:17px}

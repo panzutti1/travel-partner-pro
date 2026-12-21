@@ -13,33 +13,37 @@ export const CSS = `
 .ltc-layout{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100vh}
 
 /* sidebar */
-.ltc-side{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:26px 14px 18px;
+.ltc-side{position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:13px 12px;
   color:#e6f2f3;background:linear-gradient(180deg,#012434 0%,#05293a 55%,#0e3449 100%);overflow-x:hidden}
 .ltc-side::after{content:"";position:absolute;inset:auto -40px -30px auto;width:220px;height:220px;opacity:.07;pointer-events:none;
   background:radial-gradient(circle at 40% 40%,#19c9ae,transparent 60%)}
-.ltc-brand{direction:ltr;text-align:left;display:flex;align-items:center;gap:10px;padding:0 8px 8px}
-.ltc-brand img{width:64px;height:62px;object-fit:contain}
-.ltc-brand img.logo{width:66px;height:66px;border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
-.ltc-brand b{display:block;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:.2px;font-family:"Cairo",sans-serif}
-.ltc-brand b+span{display:block;font-size:24px;line-height:1.05;font-weight:400}
-.ltc-brand small{display:block;margin-top:6px;font-size:12px;opacity:.85}
+.ltc-brand{direction:ltr;text-align:left;display:flex;align-items:center;gap:9px;padding:0 4px 2px}
+.ltc-brand img{width:48px;height:48px;object-fit:contain}
+.ltc-brand img.logo{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+.ltc-brand b{display:block;font-size:20px;line-height:1.05;font-weight:700;letter-spacing:.2px;font-family:"Cairo",sans-serif}
+.ltc-brand b+span{display:block;font-size:20px;line-height:1.05;font-weight:400}
+.ltc-brand small{display:block;margin-top:3px;font-size:11px;opacity:.85}
 .ltc-nav{display:flex;flex-direction:column;gap:6px}
-.ltc-nav a,.ltc-nav button{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;border:0;
+.ltc-nav a,.ltc-nav button{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:0;
   background:none;color:#dcebed;font-size:16px;font-weight:600;text-align:start;transition:background .15s}
 .ltc-nav a:hover,.ltc-nav button:hover{background:rgba(255,255,255,.06)}
 .ltc-nav .on{background:linear-gradient(90deg,#11a08f,#1bb59c);color:#fff;box-shadow:0 6px 18px rgba(25,201,174,.25)}
-.ltc-side-contacts{margin-top:auto;display:grid;gap:10px;flex-shrink:0}
-.ltc-people a .ltc-specialty{font-size:12px;color:#b7dbdf}
-.ltc-help{border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;font-size:14px;
-  background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
-.ltc-help h4{margin:0;font-size:15px;display:flex;gap:8px;align-items:center}
-.ltc-help a{display:flex;gap:8px;align-items:center;opacity:.92}
-.ltc-help a:hover{opacity:1;text-decoration:underline}
-.ltc-people{display:flex;flex-direction:column;gap:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}
-.ltc-people small{font-size:12px;font-weight:700;color:#7fdccb;letter-spacing:.3px}
-.ltc-people a{display:flex;flex-direction:column;align-items:flex-start;gap:0;font-size:13px;padding:2px 0}
-.ltc-people a span:first-child{opacity:.8;font-size:12.5px}
-.ltc-people a span.num{font-weight:700;font-size:14px;letter-spacing:.3px}
+.ltc-side-contacts{display:grid;gap:7px;flex-shrink:0}
+.ltc-help{border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:0 8px;
+  background:rgba(255,255,255,.03);position:relative;z-index:1}
+.ltc-help summary{min-height:34px;display:flex;gap:6px;align-items:center;font-size:13px;font-weight:800;cursor:pointer;list-style:none}
+.ltc-help summary::-webkit-details-marker{display:none}
+.ltc-contact-chevron{margin-inline-start:auto;flex-shrink:0}
+.ltc-help[open] .ltc-contact-chevron{transform:rotate(180deg)}
+.ltc-help a:hover{text-decoration:underline}
+.ltc-people{padding:3px 0;border-top:1px solid rgba(255,255,255,.12)}
+.ltc-people small{display:block;font-size:11px;font-weight:800;color:#7fdccb}
+.ltc-people a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 3px;
+  padding:3px 0;font-size:11px;line-height:1.35}
+.ltc-people a+a{border-top:1px solid rgba(255,255,255,.07)}
+.ltc-people a .num{font-weight:800;font-size:11px;white-space:nowrap}
+.ltc-people a .ltc-specialty{grid-column:1/-1;font-size:10px;color:#b7dbdf}
+.ltc-support-email{display:flex;align-items:center;gap:5px;padding:4px 0;font-size:11px;overflow-wrap:anywhere}
 
 /* hero */
 .ltc-main{min-width:0}

@@ -17,6 +17,8 @@ const W = {
   hotel: ["الفندق", "Hotel"],
   allHotels: ["جميع الفنادق", "All hotels"],
   search: ["بحث", "Search"],
+  exportingPdf: ["جاري تجهيز الملف…", "Preparing PDF…"],
+  exportPdfError: ["تعذّر تجهيز الـPDF. جرّب تاني.", "Could not export the PDF. Try again."],
   found: ["تم العثور على", "Found"],
   hotelsIn: ["فنادق في", "hotels in"],
   hotelsWord: ["فنادق", "hotels"],

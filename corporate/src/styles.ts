@@ -101,11 +101,11 @@ export const CSS = `
   border-radius:8px;color:#fff;background:rgba(3,36,51,.82)}
 .ltc-pic-arrow.prev{inset-inline-start:4px}
 .ltc-pic-arrow.next{inset-inline-end:4px}
-.ltc-pic-thumbs{position:absolute;inset-inline:0;bottom:0;display:flex;justify-content:center;gap:3px;
-  padding:3px;background:linear-gradient(transparent,rgba(3,36,51,.85))}
-.ltc-card-gallery .ltc-pic-thumbs button{width:29px;height:24px;padding:0;overflow:hidden;border-radius:4px;
+.ltc-pic-thumbs{position:absolute;inset-inline:0;bottom:0;display:flex;justify-content:center;gap:4px;
+  padding:5px 3px 4px;background:linear-gradient(transparent,rgba(3,36,51,.92))}
+.ltc-card-gallery .ltc-pic-thumbs button{width:28px;height:28px;flex-shrink:0;padding:0;overflow:hidden;border-radius:3px;
   border:1px solid rgba(255,255,255,.65);background:var(--navy)}
-.ltc-pic-thumbs button[aria-pressed=true]{border:2px solid #fff}
+.ltc-pic-thumbs button[aria-pressed=true]{border:2px solid #fff;box-shadow:0 0 0 1px var(--teal2)}
 .ltc-card-gallery button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 .ltc-card h3{margin:0;font-size:20px;font-weight:800;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .ltc-stars{color:var(--gold);letter-spacing:2px;font-size:16px}
@@ -200,6 +200,7 @@ export const CSS = `
 @media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.ltc-search-actions{grid-column:1/-1}.ltc-search-actions .ltc-btn{flex:1}
   .ltc-body{padding:20px 12px 32px}
   .ltc-card{grid-template-columns:98px minmax(0,1fr);gap:8px}.ltc-card .pic{height:92px}
+  .ltc-card-gallery .ltc-pic-thumbs button{width:24px;height:24px}
   .ltc-card-rates{grid-column:1/-1}.ltc-card h3{font-size:17px}
   .ltc-periods th,.ltc-periods td{padding:4px}
   .ltc-periods tbody td{font-size:13px}

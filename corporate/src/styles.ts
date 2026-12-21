@@ -14,8 +14,8 @@ export const CSS = `
 
 /* sidebar */
 .ltc-side{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:26px 14px 18px;
-  color:#e6f2f3;background:linear-gradient(180deg,#012434 0%,#05293a 55%,#0e3449 100%);overflow:hidden}
-.ltc-side::after{content:"";position:absolute;inset:auto -40px -30px auto;width:220px;height:220px;opacity:.07;
+  color:#e6f2f3;background:linear-gradient(180deg,#012434 0%,#05293a 55%,#0e3449 100%);overflow-x:hidden}
+.ltc-side::after{content:"";position:absolute;inset:auto -40px -30px auto;width:220px;height:220px;opacity:.07;pointer-events:none;
   background:radial-gradient(circle at 40% 40%,#19c9ae,transparent 60%)}
 .ltc-brand{direction:ltr;text-align:left;display:flex;align-items:center;gap:10px;padding:0 8px 8px}
 .ltc-brand img{width:64px;height:62px;object-fit:contain}
@@ -28,7 +28,9 @@ export const CSS = `
   background:none;color:#dcebed;font-size:16px;font-weight:600;text-align:start;transition:background .15s}
 .ltc-nav a:hover,.ltc-nav button:hover{background:rgba(255,255,255,.06)}
 .ltc-nav .on{background:linear-gradient(90deg,#11a08f,#1bb59c);color:#fff;box-shadow:0 6px 18px rgba(25,201,174,.25)}
-.ltc-help{margin-top:auto;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;font-size:14px;
+.ltc-side-contacts{margin-top:auto;display:grid;gap:10px;flex-shrink:0}
+.ltc-people a .ltc-specialty{font-size:12px;color:#b7dbdf}
+.ltc-help{border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;font-size:14px;
   background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
 .ltc-help h4{margin:0;font-size:15px;display:flex;gap:8px;align-items:center}
 .ltc-help a{display:flex;gap:8px;align-items:center;opacity:.92}

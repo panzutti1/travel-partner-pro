@@ -156,6 +156,7 @@ function Sidebar({
 }) {
   const { t } = useLang();
   const c = cat?.contact;
+  const reservations = (cat?.people ?? []).filter((p) => p.kind === "reservation");
   return (
     <aside className={`ltc-side${open ? " open" : ""}`}>
       <div className="ltc-brand">
@@ -185,37 +186,55 @@ function Sidebar({
           <Building2 size={20} /> {t("rates")}
         </Link>
       </nav>
-      {cat && (
-        <div className="ltc-help">
-          <h4>
-            <Headset size={18} /> {t("support")}
-          </h4>
-          {(["management", "financial"] as const).map((k) => {
-            const list = (cat.people ?? []).filter((p) => p.kind === k);
-            if (!list.length) return null;
-            return (
-              <div key={k} className="ltc-people">
-                <small>{t(k)}</small>
-                {list.map((p) => (
-                  <a
-                    key={p.name + p.phone}
-                    href={`tel:${p.phone.replace(/\s/g, "")}`}
-                    title={p.note || undefined}
-                  >
-                    <span>{p.name}</span>
-                    <span className="num">{p.phone}</span>
-                  </a>
-                ))}
-              </div>
-            );
-          })}
-          {c?.email && (
-            <a href={`mailto:${c.email}`}>
-              <Mail size={18} /> <span className="num">{c.email}</span>
-            </a>
-          )}
+      <div className="ltc-side-contacts">
+        {reservations.length > 0 && (
+          <section className="ltc-help" aria-labelledby="ltc-reservation-title">
+            <h4 id="ltc-reservation-title">
+              <Headset size={18} aria-hidden /> Reservation Team
+            </h4>
+            <div className="ltc-people">
+              {reservations.map((p) => (
+                <a key={p.name + p.phone} href={`tel:${p.phone.replace(/[^+\d]/g, "")}`}>
+                  <span dir="auto">{p.name}</span>
+                  <span className="num" dir="ltr">{p.phone}</span>
+                  {p.note && <span className="ltc-specialty" dir="auto">{p.note}</span>}
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+        {cat && (
+          <div className="ltc-help">
+            <h4>
+              <Headset size={18} /> {t("support")}
+            </h4>
+            {(["management", "financial"] as const).map((k) => {
+              const list = (cat.people ?? []).filter((p) => p.kind === k);
+              if (!list.length) return null;
+              return (
+                <div key={k} className="ltc-people">
+                  <small>{t(k)}</small>
+                  {list.map((p) => (
+                    <a
+                      key={p.name + p.phone}
+                      href={`tel:${p.phone.replace(/\s/g, "")}`}
+                      title={p.note || undefined}
+                    >
+                      <span>{p.name}</span>
+                      <span className="num">{p.phone}</span>
+                    </a>
+                  ))}
+                </div>
+              );
+            })}
+            {c?.email && (
+              <a href={`mailto:${c.email}`}>
+                <Mail size={18} /> <span className="num">{c.email}</span>
+              </a>
+            )}
         </div>
       )}
+      </div>
     </aside>
   );
 }

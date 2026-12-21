@@ -96,6 +96,17 @@ export const CSS = `
   border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:14px;box-shadow:0 2px 10px rgba(6,40,56,.04)}
 .ltc-card .pic{position:relative;height:134px;border-radius:12px;overflow:hidden;background:#d9e6e9}
 .ltc-card .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ltc-card-gallery .ltc-pic-arrow{position:absolute;z-index:1;inset-block-start:43%;transform:translateY(-50%);
+  display:grid;place-items:center;width:29px;height:33px;padding:0;border:1px solid rgba(255,255,255,.55);
+  border-radius:8px;color:#fff;background:rgba(3,36,51,.82)}
+.ltc-pic-arrow.prev{inset-inline-start:4px}
+.ltc-pic-arrow.next{inset-inline-end:4px}
+.ltc-pic-thumbs{position:absolute;inset-inline:0;bottom:0;display:flex;justify-content:center;gap:4px;
+  padding:5px 3px 4px;background:linear-gradient(transparent,rgba(3,36,51,.92))}
+.ltc-card-gallery .ltc-pic-thumbs button{width:28px;height:28px;flex-shrink:0;padding:0;overflow:hidden;border-radius:3px;
+  border:1px solid rgba(255,255,255,.65);background:var(--navy)}
+.ltc-pic-thumbs button[aria-pressed=true]{border:2px solid #fff;box-shadow:0 0 0 1px var(--teal2)}
+.ltc-card-gallery button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 .ltc-card h3{margin:0;font-size:20px;font-weight:800;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .ltc-stars{color:var(--gold);letter-spacing:2px;font-size:16px}
 .ltc-meal{display:inline-block;margin-top:8px;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;
@@ -189,6 +200,7 @@ export const CSS = `
 @media (max-width:720px){.ltc-hero{padding:16px 16px 70px;min-height:0}.ltc-search{margin:-48px 12px 0;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.ltc-search-actions{grid-column:1/-1}.ltc-search-actions .ltc-btn{flex:1}
   .ltc-body{padding:20px 12px 32px}
   .ltc-card{grid-template-columns:98px minmax(0,1fr);gap:8px}.ltc-card .pic{height:92px}
+  .ltc-card-gallery .ltc-pic-thumbs button{width:24px;height:24px}
   .ltc-card-rates{grid-column:1/-1}.ltc-card h3{font-size:17px}
   .ltc-periods th,.ltc-periods td{padding:4px}
   .ltc-periods tbody td{font-size:13px}

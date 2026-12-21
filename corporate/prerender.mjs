@@ -39,7 +39,7 @@ export function hotelMeta(h, base, photoBase) {
   const desc = [
     h.meal_plan,
     prices && `من ${prices}`,
-    "أسعار تعاقدية للشركات — اطلب الحجز على واتساب",
+    "أسعار تعاقدية للشركات",
   ]
     .filter(Boolean)
     .join(" · ");

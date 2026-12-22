@@ -4,7 +4,7 @@ export const CSS = `
 .ltc{--navy:#032433;--navy2:#0b3447;--teal:#0e8c84;--teal2:#19c9ae;--tealSoft:#e3f6f2;--bg:#f2f6f7;--card:#fff;
   --ink:#0f2b36;--muted:#62777f;--line:#dce6e9;--gold:#f6a821;--radius:16px;
   font-family:"Cairo","Readex Pro",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;
-  -webkit-font-smoothing:antialiased}
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ltc *,.ltc *::before,.ltc *::after{box-sizing:border-box}
 .ltc a{color:inherit;text-decoration:none}
 .ltc button{font:inherit;cursor:pointer}
@@ -150,6 +150,8 @@ export const CSS = `
 
 /* hotel page */
 .ltc-hp{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+/* a long row of thumbnails must scroll inside its column, never widen the page (Android Chrome zooms out to fit it) */
+.ltc-hp>*{min-width:0}
 .ltc-gal{position:relative;border-radius:16px;overflow:hidden;background:#d9e6e9;aspect-ratio:16/10}
 .ltc-gal img{width:100%;height:100%;object-fit:cover;display:block}
 .ltc-gal .nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;
@@ -195,13 +197,13 @@ export const CSS = `
 @media (max-width:1280px){.ltc-card{grid-template-columns:132px minmax(150px,.65fr) minmax(0,1.6fr);gap:12px}}
 @media (min-width:1025px) and (max-width:1140px){
   .ltc-card{grid-template-columns:132px minmax(0,1fr)}.ltc-card-rates{grid-column:1/-1}}
-@media (max-width:1024px){.ltc-layout{grid-template-columns:1fr}
+@media (max-width:1024px){.ltc-layout{grid-template-columns:minmax(0,1fr)}
   .ltc-side{position:fixed;inset-block:0;inset-inline-start:0;width:280px;z-index:50;transform:translateX(105%);transition:transform .2s}
   [dir=ltr] .ltc-side{transform:translateX(-105%)}
   .ltc-side.open{transform:none!important;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
   .ltc-menu{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.35);
     background:rgba(3,30,46,.45);color:#fff}
-  .ltc-hp{grid-template-columns:1fr}
+  .ltc-hp{grid-template-columns:minmax(0,1fr)}
   .ltc-place{position:static;margin-top:14px}}
 @media (max-width:720px){
   .ltc-hero{padding:8px 10px 10px;min-height:0}

@@ -9,7 +9,6 @@ import {
   Headset,
   Hotel,
   Landmark,
-  LayoutGrid,
   Mail,
   MapPin,
   Menu,
@@ -356,7 +355,6 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
   );
 }
 
-type Sort = "pop" | "low" | "high" | "stars";
 function filteredRates(cat: SiteCatalog, q: Query) {
   return cat.hotels
     .filter((h) => (!q.d || h.destination === q.d) && (!q.h || h.slug === q.h))
@@ -365,17 +363,9 @@ function filteredRates(cat: SiteCatalog, q: Query) {
 
 function Results({ cat, q }: { cat: SiteCatalog; q: Query }) {
   const { t, lang } = useLang();
-  const [sort, setSort] = useState<Sort>("pop");
   const rows = filteredRates(cat, q);
   const priced = rows.filter((r) => r.periods.length > 0);
   const hidden = rows.length - priced.length;
-  const key = (r: (typeof priced)[number]) => {
-    const p = r.periods[0];
-    return p?.dbl ?? p?.sgl ?? p?.tpl ?? p?.quad ?? 0;
-  };
-  if (sort === "low") priced.sort((a, b) => key(a) - key(b));
-  if (sort === "high") priced.sort((a, b) => key(b) - key(a));
-  if (sort === "stars") priced.sort((a, b) => (b.h.stars ?? 0) - (a.h.stars ?? 0));
   const place = q.d ? destName(q.d, lang) : lang === "ar" ? "كل الوجهات" : "all destinations";
 
   return (
@@ -385,18 +375,6 @@ function Results({ cat, q }: { cat: SiteCatalog; q: Query }) {
           {t("found")} <span className="num">{priced.length}</span>{" "}
           {lang === "ar" ? `فنادق في ${place}` : `hotels in ${place}`}
         </h2>
-        <div className="tools">
-          <LayoutGrid size={18} color="#0d6d60" aria-hidden />
-          <label>
-            <span style={{ fontSize: 13, color: "#62777f", marginInlineEnd: 6 }}>{t("sort")}</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              <option value="pop">{t("sortPop")}</option>
-              <option value="low">{t("sortLow")}</option>
-              <option value="high">{t("sortHigh")}</option>
-              <option value="stars">{t("sortStars")}</option>
-            </select>
-          </label>
-        </div>
       </div>
       {hidden > 0 && (q.h || q.d) && (
         <p className="ltc-note">

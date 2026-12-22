@@ -85,10 +85,8 @@ export const CSS = `
 
 /* results */
 .ltc-body{padding:26px 28px 40px}
-.ltc-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ltc-bar{margin-bottom:14px}
 .ltc-bar h2{margin:0;font-size:20px;font-weight:800}
-.ltc-bar .tools{display:flex;gap:10px;align-items:center}
-.ltc-bar select{height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
 .ltc-note{font-size:13px;color:var(--muted);margin:-6px 0 12px}
 .ltc-card{display:grid;grid-template-columns:clamp(120px, 16vw, 240px) minmax(160px,.65fr) minmax(0,1.6fr);gap:18px;align-items:center;background:var(--card);
   border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-bottom:14px;box-shadow:0 2px 10px rgba(6,40,56,.04)}

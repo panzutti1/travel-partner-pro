@@ -7,7 +7,7 @@ const W = {
   home: ["الرئيسية", "Home"],
   rates: ["أسعار الفنادق", "Hotel rates"],
   support: ["دعم الشركات", "Corporate support"],
-  heroTitle: ["أسعار الفنادق الحصرية للشركات", "Exclusive hotel rates for companies"],
+  heroTitle: ["أسعار خاصة بشركات السياحة", "Exclusive hotel rates for companies"],
   heroSub: [
     "أفضل الأسعار التعاقدية لأهم الوجهات السياحية في مصر",
     "The best contract rates for Egypt's top destinations",

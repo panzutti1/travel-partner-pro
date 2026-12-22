@@ -179,10 +179,12 @@ describe("link previews (corporate/prerender.mjs)", () => {
     expect(m.desc).toContain("DBL 9,800 · SGL 7,350 ج.م");
     const shell =
       '<title>t</title><meta property="og:title" content="old" /><meta property="og:image" content="d" />' +
-      '<meta property="og:image:width" content="1200" />';
+      '<meta property="og:image:width" content="1200" />' +
+      '<meta\n      property="og:description"\n      content="general text"\n    />';
     const html = withMeta(shell, { ...m, title: 'A "&" <b>' });
     expect(html).toContain("<title>A &quot;&amp;&quot; &lt;b&gt;</title>");
     expect(html).toContain('og:image" content="https://s.test/hotel-photos/a%20b/x.jpg"');
     expect(html).not.toContain("og:image:width");
+    expect(html).not.toContain("general text"); // a tag formatted over several lines is replaced too
   });
 });

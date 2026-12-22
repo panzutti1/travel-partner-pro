@@ -131,6 +131,9 @@ export const CSS = `
 .ltc-periods th,.ltc-periods td{padding:5px 8px;border-inline-start:1px solid var(--line)}
 .ltc-periods tr>:first-child{border-inline-start:0}
 .ltc-periods tbody tr>*{border-top:1px solid var(--line)}
+.ltc-periods .ltc-period-note td{background:#f4f8f9;color:var(--ink);text-align:start;padding:4px 8px;
+  font-size:11px;font-weight:400;white-space:pre-line;overflow-wrap:anywhere}
+.ltc-period-note strong{color:var(--teal);margin-inline-end:3px}
 .ltc-periods tbody th{font-size:12px;font-weight:600}
 .ltc-periods tbody td{color:#0d6d60;font-size:15px;font-weight:800;white-space:nowrap}
 .ltc-periods small{color:var(--muted);font-size:11px;font-weight:600}

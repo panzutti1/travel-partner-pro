@@ -1,6 +1,6 @@
 // Pieces shared by the site pages and the system's preview: prices grid, amenities, hotel card, rates table.
 import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { AMENITY_ICON } from "../../src/features/hotels/amenity-icons";
 import { AMENITY_LABEL } from "../../src/features/hotels/profile";
 import {
@@ -245,19 +245,28 @@ export function HotelCard({
                   !currency ? cur(p.currency, lang) : "",
                 ].filter(Boolean);
                 return (
-                  <tr key={i}>
-                    <th scope="row">
-                      <span className="ltc-period-date num" dir="ltr">
-                        <time dateTime={p.from}>{dayLabel(p.from)}</time>
-                        {" – "}
-                        <time dateTime={p.to}>{dayLabel(p.to)}</time>
-                      </span>
-                      {rateInfo.length > 0 && <small>{rateInfo.join(" · ")}</small>}
-                    </th>
-                    {cols.map((k) => (
-                      <td key={k} className="num">{money(p[k])}</td>
-                    ))}
-                  </tr>
+                  <Fragment key={i}>
+                    <tr>
+                      <th scope="row">
+                        <span className="ltc-period-date num" dir="ltr">
+                          <time dateTime={p.from}>{dayLabel(p.from)}</time>
+                          {" – "}
+                          <time dateTime={p.to}>{dayLabel(p.to)}</time>
+                        </span>
+                        {rateInfo.length > 0 && <small>{rateInfo.join(" · ")}</small>}
+                      </th>
+                      {cols.map((k) => (
+                        <td key={k} className="num">{money(p[k])}</td>
+                      ))}
+                    </tr>
+                    {p.notes?.trim() && (
+                      <tr className="ltc-period-note">
+                        <td colSpan={cols.length + 1}>
+                          <strong>{t("notes")} </strong><span dir="auto">{p.notes}</span>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>

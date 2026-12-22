@@ -15,7 +15,6 @@ import {
   Menu,
   Mountain,
   Palmtree,
-  Search,
   Sailboat,
   Sun,
   User,
@@ -296,106 +295,64 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
   const look = active ? destLook(active) : undefined;
   const firstHero = (cat?.hotels ?? []).find((h) => !active || h.destination === active)?.hero;
   const bg = firstHero ? photoUrl(firstHero) : img(look?.[2] ?? "day_beach.jpg");
-  const [d, setD] = useState<Query>(q);
-  useEffect(() => setD({ d: q.d, h: q.h }), [q.d, q.h]);
-  const hotels = (cat?.hotels ?? []).filter((h) => !d.d || h.destination === d.d);
-  const go = (x: Query) => navigate("/hotels" + toSearch(x));
-  const pickDest = (name: string) => go({ ...q, d: q.d === name ? "" : name, h: "" });
+  const pickDest = (name: string) =>
+    navigate("/hotels" + toSearch({ d: q.d === name ? "" : name, h: "" }));
 
   return (
-    <>
-      <header className="ltc-hero" style={{ backgroundImage: `url(${bg})` }}>
-        <div className="ltc-top">
-          <button type="button" className="ltc-menu" aria-label="menu" onClick={onMenu}>
-            <Menu size={20} />
-          </button>
-          <span className="ltc-hello">
-            <User size={18} /> {t("welcome")}
-          </span>
-          <LangButton />
-        </div>
-        <h1>{t("heroTitle")}</h1>
-        <p className="sub">{t("heroSub")}</p>
-        {active && (
-          <div className="ltc-place">
-            <MapPin size={30} />
-            <div>
-              <b>{destName(active, lang)}</b>
-              {lang === "ar" && (
-                <span>{destName(active, "en") !== active ? destName(active, "en") : ""}</span>
-              )}
-            </div>
+    <header className="ltc-hero" style={{ backgroundImage: `url(${bg})` }}>
+      <div className="ltc-top">
+        <button type="button" className="ltc-menu" aria-label="menu" onClick={onMenu}>
+          <Menu size={20} />
+        </button>
+        <span className="ltc-hello">
+          <User size={18} /> {t("welcome")}
+        </span>
+        <LangButton />
+      </div>
+      <h1>{t("heroTitle")}</h1>
+      <p className="sub">{t("heroSub")}</p>
+      {active && (
+        <div className="ltc-place">
+          <MapPin size={30} />
+          <div>
+            <b>{destName(active, lang)}</b>
+            {lang === "ar" && (
+              <span>{destName(active, "en") !== active ? destName(active, "en") : ""}</span>
+            )}
           </div>
-        )}
-        {dests.length > 0 && (
-          <div className="ltc-dests" role="list">
-            {dests.map((name) => {
-              const Icon = destLook(name)?.[1] ?? Hotel;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  role="listitem"
-                  className={q.d === name ? "on" : ""}
-                  onClick={() => pickDest(name)}
-                >
-                  <Icon size={26} /> {destName(name, lang)}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </header>
-      <form
-        className="ltc-search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go(d);
-        }}
-      >
-        <label className="ltc-field">
-          <span className="lbl">
-            <MapPin size={14} /> {t("destination")}
-          </span>
-          <select value={d.d} onChange={(e) => setD({ ...d, d: e.target.value, h: "" })}>
-            <option value="">{t("allDest")}</option>
-            {dests.map((x) => (
-              <option key={x} value={x}>
-                {destName(x, lang)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="ltc-field">
-          <span className="lbl">
-            <Hotel size={14} /> {t("hotel")}
-          </span>
-          <select value={d.h} onChange={(e) => setD({ ...d, h: e.target.value })}>
-            <option value="">{t("allHotels")}</option>
-            {hotels.map((h) => (
-              <option key={h.slug} value={h.slug}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="ltc-search-actions">
-          <button type="submit" className="ltc-btn primary">
-            <Search size={18} /> {t("search")}
-          </button>
-          <button
-            type="button"
-            className="ltc-btn ghost"
-            disabled={exporting || exportRows.length === 0}
-            aria-busy={exporting}
-            onClick={() => void exportPdf()}
-          >
-            <FileDown size={18} aria-hidden /> {exporting ? t("exportingPdf") : "Export PDF"}
-          </button>
         </div>
+      )}
+      {dests.length > 0 && (
+        <div className="ltc-dests" role="list">
+          {dests.map((name) => {
+            const Icon = destLook(name)?.[1] ?? Hotel;
+            return (
+              <button
+                key={name}
+                type="button"
+                role="listitem"
+                className={q.d === name ? "on" : ""}
+                onClick={() => pickDest(name)}
+              >
+                <Icon size={26} /> {destName(name, lang)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="ltc-export">
+        <button
+          type="button"
+          className="ltc-btn ghost"
+          disabled={exporting || exportRows.length === 0}
+          aria-busy={exporting}
+          onClick={() => void exportPdf()}
+        >
+          <FileDown size={18} aria-hidden /> {exporting ? t("exportingPdf") : "Export PDF"}
+        </button>
         {exportError && <p className="ltc-export-error" role="alert">{t("exportPdfError")}</p>}
-      </form>
-    </>
+      </div>
+    </header>
   );
 }
 

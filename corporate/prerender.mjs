@@ -55,7 +55,7 @@ export function hotelMeta(h, base, photoBase) {
 export function withMeta(shell, m) {
   const set = (html, prop, value) =>
     html.replace(
-      new RegExp(`(<meta (?:property|name)="${prop}"\\s+content=")[^"]*(")`),
+      new RegExp(`(<meta\\s+(?:property|name)="${prop}"\\s+content=")[^"]*(")`),
       `$1${esc(value)}$2`,
     );
   let html = shell.replace(/<title>[^<]*<\/title>/, `<title>${esc(m.title)}</title>`);

@@ -95,13 +95,13 @@ const DEST: [RegExp, LucideIcon, string, string][] = [
 const destLook = (name: string) => DEST.find(([re]) => re.test(fold(name)));
 const img = (f: string) => `${import.meta.env.BASE_URL}img/${f}`;
 
-const DESTINATION_ART = [
-  /شرم|sharm/,
-  /غردق|hurghada/,
-  /جونه|gouna/,
-  /جلاله|galala/,
-  /سخنه|sokhna/,
-  /سفاجا|safaga/,
+const DESTINATIONS = [
+  { match: /شرم|sharm/, key: "sharm" },
+  { match: /غردق|hurghada/, key: "hurghada" },
+  { match: /جونه|gouna/, key: "gouna" },
+  { match: /جلاله|galala/, key: "galala" },
+  { match: /سخنه|sokhna/, key: "sokhna" },
+  { match: /سفاجا|safaga/, key: "safaga" },
 ];
 
 type Query = { d: string; h: string };
@@ -308,9 +308,8 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
     [cat],
   );
   const active = q.d && dests.includes(q.d) ? q.d : "";
-  const look = active ? destLook(active) : undefined;
-  const firstHero = (cat?.hotels ?? []).find((h) => !active || h.destination === active)?.hero;
-  const bg = firstHero ? photoUrl(firstHero) : img(look?.[2] ?? "day_beach.jpg");
+  const destination = DESTINATIONS.find(({ match }) => match.test(fold(active)));
+  const bg = img(destination ? `destination-${destination.key}.jpg` : "day_beach.jpg");
   const pickDest = (name: string) =>
     navigate("/hotels" + toSearch({ d: q.d === name ? "" : name, h: "" }));
 
@@ -348,7 +347,7 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
         <div className="ltc-dests" role="group" aria-label={t("destination")}>
           {dests.map((name) => {
             const Icon = destLook(name)?.[1] ?? Hotel;
-            const art = DESTINATION_ART.findIndex((pattern) => pattern.test(fold(name)));
+            const art = DESTINATIONS.findIndex(({ match }) => match.test(fold(name)));
             return (
               <button
                 key={name}

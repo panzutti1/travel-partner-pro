@@ -247,7 +247,7 @@ function LangButton() {
 function TopBar({ onMenu }: { onMenu: () => void }) {
   return (
     <div
-      className="ltc-hero"
+      className="ltc-hero ltc-detail-top"
       style={{
         minHeight: 0,
         padding: "14px 28px",
@@ -259,6 +259,12 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           <Menu size={20} />
         </button>
         <span className="ltc-hello">Location Travel — B2B</span>
+        <img className="ltc-mobile-brand" src={COMPANY_LOGO || img("mark.png")} alt="Location Travel"
+          onError={(e) => {
+            const logo = e.currentTarget;
+            if (!logo.src.endsWith("/mark.png")) logo.src = img("mark.png");
+          }}
+        />
         <LangButton />
       </div>
     </div>
@@ -306,6 +312,12 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
         <span className="ltc-hello">
           <User size={18} /> {t("welcome")}
         </span>
+        <img className="ltc-mobile-brand" src={COMPANY_LOGO || img("mark.png")} alt="Location Travel"
+          onError={(e) => {
+            const logo = e.currentTarget;
+            if (!logo.src.endsWith("/mark.png")) logo.src = img("mark.png");
+          }}
+        />
         <LangButton />
       </div>
       <h1>{t("heroTitle")}</h1>
@@ -322,14 +334,14 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
         </div>
       )}
       {dests.length > 0 && (
-        <div className="ltc-dests" role="list">
+        <div className="ltc-dests" role="group" aria-label={t("destination")}>
           {dests.map((name) => {
             const Icon = destLook(name)?.[1] ?? Hotel;
             return (
               <button
                 key={name}
                 type="button"
-                role="listitem"
+                aria-pressed={q.d === name}
                 className={q.d === name ? "on" : ""}
                 onClick={() => pickDest(name)}
               >

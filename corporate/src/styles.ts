@@ -180,6 +180,9 @@ export const CSS = `
 
 [dir=ltr] .ltc .flip{transform:scaleX(-1)}
 
+.ltc-mobile-brand,.ltc-card-gallery .ltc-thumb-extra,.ltc-mobile-notes{display:none}
+.ltc-table td.ltc-desktop-notes{text-align:start;font-size:13px}
+
 /* responsive */
 .ltc-menu{display:none}
 @media (max-width:1280px){.ltc-card{grid-template-columns:132px minmax(150px,.65fr) minmax(0,1.6fr);gap:12px}}
@@ -193,16 +196,63 @@ export const CSS = `
     background:rgba(3,30,46,.45);color:#fff}
   .ltc-hp{grid-template-columns:1fr}
   .ltc-place{position:static;margin-top:14px}}
-@media (max-width:720px){.ltc-hero{padding:16px 16px 20px;min-height:0}
-  .ltc-body{padding:20px 12px 32px}
-  .ltc-card{grid-template-columns:98px minmax(0,1fr);gap:8px}.ltc-card .pic{height:92px}
-  .ltc-card-gallery .ltc-pic-thumbs button{width:24px;height:24px}
-  .ltc-card-rates{grid-column:1/-1}.ltc-card h3{font-size:17px}
-  .ltc-periods th,.ltc-periods td{padding:4px}
-  .ltc-periods tbody td{font-size:13px}
-  .ltc-grid b{font-size:19px}.ltc-dests button{min-width:104px;height:76px;font-size:14px}
+@media (max-width:720px){
+  .ltc-hero{padding:8px 10px 10px;min-height:0}
+  .ltc-hero.ltc-detail-top{padding:8px 10px!important}
+  .ltc-top{min-height:36px}
+  .ltc-mobile-brand{display:block;width:34px;height:34px;border-radius:50%;object-fit:cover}
+  .ltc-top .ltc-hello,.ltc-hero p.sub,.ltc-hero .ltc-place{display:none}
+  .ltc-top .ltc-menu,.ltc-top .ltc-pill{min-height:36px;height:36px}
+  .ltc-hero h1{margin:8px 0 7px;text-align:center;font-size:21px}
+  .ltc-dests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:0;overflow:visible;padding-bottom:3px}
+  .ltc-dests button{min-width:0;height:34px;flex-direction:row;gap:4px;padding:0 4px;border-radius:8px;
+    background:linear-gradient(#244f61,#102f42);box-shadow:0 2px 0 #071f2e;font-size:11px;line-height:1.1}
+  .ltc-dests button svg{width:14px;height:14px;flex-shrink:0}
+  .ltc-dests button.on{background:linear-gradient(#148f81,#0d615e);border-width:1px;box-shadow:0 2px 0 #064a46}
+  .ltc-export{align-items:center;margin-top:7px}
+  .ltc-export .ltc-btn{height:32px;font-size:12px;padding:0 12px}
+  .ltc-body{padding:8px 8px 24px}
+  .ltc-bar{margin-bottom:6px}.ltc-bar h2{font-size:14px}
+  .ltc-card{position:relative;grid-template-columns:minmax(0,1fr);gap:4px;padding:5px;margin-bottom:7px;border-radius:11px}
+  .ltc-card .pic{height:clamp(116px,37vw,145px);border-radius:8px;grid-row:1}
+  .ltc-card-info{display:contents}
+  .ltc-card-identity{position:absolute;inset:5px 5px auto;z-index:2;border-radius:8px 8px 0 0;padding:5px 7px 12px;
+    background:linear-gradient(rgba(2,27,40,.96),rgba(2,27,40,.55) 66%,transparent);color:#fff;pointer-events:none}
+  .ltc-card h3{font-size:15px;gap:2px 6px;line-height:1.25}
+  .ltc-card .ltc-stars{font-size:11px;letter-spacing:1px}
+  .ltc-card-location{display:inline-flex;color:#fff;font-size:10px;margin:2px 0 0}
+  .ltc-card-location svg{width:11px;height:11px}
+  .ltc-card-identity .ltc-meal{margin:2px 6px 0;padding:1px 5px;font-size:9px}
+  .ltc-card-gallery .ltc-pic-arrow{inset-block-start:57%;width:26px;height:27px}
+  .ltc-card-gallery .ltc-pic-thumbs{justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:3px 5px;gap:4px}
+  .ltc-card-gallery .ltc-thumb-extra{display:block}
+  .ltc-card-gallery .ltc-pic-thumbs button{width:27px;height:27px}
+  .ltc-card-rates{grid-row:2;min-width:0}
+  .ltc-periods table{table-layout:fixed;font-size:11px}
+  .ltc-periods thead th:first-child{width:39%}
+  .ltc-periods th,.ltc-periods td{padding:2px}
+  .ltc-periods tbody th,.ltc-periods tbody td{font-size:11px}
+  .ltc-periods small{font-size:9px;overflow-wrap:anywhere}
+  .ltc-card .ltc-actions{grid-row:3;margin:0}
+  .ltc-card .ltc-actions .ltc-btn{width:100%;height:27px;min-height:27px;font-size:11px}
+  .ltc-back{margin-bottom:7px;font-size:12px}
+  .ltc-hp{gap:8px}
+  .ltc-hp h1{font-size:22px}
+  .ltc-gal{aspect-ratio:16/9;border-radius:10px}
+  .ltc-thumbs{gap:4px;margin-top:4px}
+  .ltc-thumbs button{flex-basis:44px;height:44px}
+  .ltc-tabs{margin-top:10px;overflow:visible}
+  .ltc-tabs button{flex:1 1 0;min-width:0;padding:6px 2px;white-space:normal;font-size:11px}
   .ltc-chips{grid-template-columns:1fr}
-  .ltc-table{font-size:13px}.ltc-table td,.ltc-table th{padding:8px 6px}.ltc-table td.p{font-size:15px}}
+  .ltc-table{font-size:11px;table-layout:fixed;margin-top:6px}
+  .ltc-table th:first-child{width:36%}
+  .ltc-table td,.ltc-table th{padding:4px 2px;overflow-wrap:anywhere}
+  .ltc-table td.p{font-size:12px}
+  .ltc-table .room{font-size:10px}
+  .ltc-table .ltc-desktop-notes{display:none}
+  .ltc-mobile-notes{display:block;text-align:start;margin-top:4px}
+  .ltc-mobile-notes summary{cursor:pointer;color:#0d6d60;font-weight:700}
+}
 @media print{.ltc-side,.ltc-hero,.ltc-foot,.ltc-back,.ltc-tabs,.ltc-thumbs,.ltc-gal .nav{display:none!important}
   .ltc-layout{display:block}.ltc{background:#fff}}
 `;

@@ -106,6 +106,16 @@ function CardGallery({ h, picture }: { h: SiteHotel; picture: string }) {
   const node = useRef<HTMLDivElement>(null);
   const [details, setDetails] = useState<SiteHotel | null>(null);
   const [index, setIndex] = useState(0);
+  const thumbs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = thumbs.current;
+    const active = strip?.querySelector('[aria-pressed="true"]');
+    if (!strip || !active || strip.scrollWidth <= strip.clientWidth) return;
+    const bounds = strip.getBoundingClientRect();
+    const photo = active.getBoundingClientRect();
+    if (photo.left < bounds.left) strip.scrollBy({ left: photo.left - bounds.left });
+    if (photo.right > bounds.right) strip.scrollBy({ left: photo.right - bounds.right });
+  }, [index]);
   const slug = h.slug;
 
   useEffect(() => {
@@ -156,11 +166,10 @@ function CardGallery({ h, picture }: { h: SiteHotel; picture: string }) {
           <button type="button" className="ltc-pic-arrow next" aria-label={t("nextPhoto")} onClick={() => move(1)}>
             {next}
           </button>
-          <div className="ltc-pic-thumbs">
-            {pics.slice(start, start + 3).map((src, offset) => {
-              const i = start + offset;
+          <div ref={thumbs} className="ltc-pic-thumbs">
+            {pics.map((src, i) => {
               return (
-                <button type="button" key={src} aria-label={`${t("photoNumber")} ${i + 1} / ${pics.length}`}
+                <button type="button" key={src} className={i >= start && i < start + 3 ? undefined : "ltc-thumb-extra"} aria-label={`${t("photoNumber")} ${i + 1} / ${pics.length}`}
                   aria-pressed={i === current} onClick={() => setIndex(i)}>
                   <img src={src} alt="" loading="lazy" />
                 </button>
@@ -197,13 +206,15 @@ export function HotelCard({
     <article className="ltc-card">
       <CardGallery key={h.slug} h={h} picture={picture} />
       <div className="ltc-card-info">
-        <h3>
-          {h.name} <Stars n={h.stars} />
-        </h3>
-        <div className="ltc-card-location">
-          <MapPin size={15} aria-hidden /> {destName(h.destination, lang)}
+        <div className="ltc-card-identity">
+          <h3>
+            {h.name} <Stars n={h.stars} />
+          </h3>
+          <div className="ltc-card-location">
+            <MapPin size={15} aria-hidden /> {destName(h.destination, lang)}
+          </div>
+          <MealChip meal={h.meal_plan || periods[0]?.meal || ""} />
         </div>
-        <MealChip meal={h.meal_plan || periods[0]?.meal || ""} />
         <div className="ltc-actions">{actions}</div>
       </div>
       <div className="ltc-card-rates">
@@ -286,13 +297,23 @@ export function RatesTable({
                 <small>{t(k)}</small>
               </th>
             ))}
-            <th>{t("notes")}</th>
+            <th className="ltc-desktop-notes">{t("notes")}</th>
           </tr>
         </thead>
         <tbody>
           {periods.map((p, i) => {
             const st = periodState(p, today);
             const note = [p.notes, p.child_policy, p.extra_charges].filter(Boolean);
+            const hasNotes = note.length > 0 || p.weekend != null || p.holiday != null;
+            const notes = hasNotes ? (
+              <>
+                {note.map((n, j) => <div key={j}>• {n}</div>)}
+                <div className="room">
+                  {p.weekend != null && `${t("weekend")}: ${money(p.weekend)} `}
+                  {p.holiday != null && `${t("holiday")}: ${money(p.holiday)}`}
+                </div>
+              </>
+            ) : "—";
             return (
               <tr
                 key={i}
@@ -311,6 +332,12 @@ export function RatesTable({
                       {t("upcoming")} <span className="num">{dayLabel(p.from)}</span>
                     </span>
                   )}
+                  {hasNotes && (
+                    <details className="ltc-mobile-notes">
+                      <summary>{t("notes")}</summary>
+                      {notes}
+                    </details>
+                  )}
                 </td>
                 {cols.map((k) => (
                   <td key={k} className="p">
@@ -320,15 +347,7 @@ export function RatesTable({
                     ) : null}
                   </td>
                 ))}
-                <td style={{ textAlign: "start", fontSize: 13 }}>
-                  {note.length ? note.map((n, j) => <div key={j}>• {n}</div>) : "—"}
-                  {(p.weekend != null || p.holiday != null) && (
-                    <div className="room">
-                      {p.weekend != null && `${t("weekend")}: ${money(p.weekend)} `}
-                      {p.holiday != null && `${t("holiday")}: ${money(p.holiday)}`}
-                    </div>
-                  )}
-                </td>
+                <td className="ltc-desktop-notes">{notes}</td>
               </tr>
             );
           })}

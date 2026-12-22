@@ -284,7 +284,9 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
   const { t, lang } = useLang();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
-  const exportRows = cat ? filteredRates(cat, q).filter((row) => row.periods.length > 0) : [];
+  const exportRows = cat
+    ? filteredRates(cat, { d: "", h: "" }).filter((row) => row.periods.length > 0)
+    : [];
   const exportPdf = async () => {
     if (!cat) return;
     setExporting(true);
@@ -292,7 +294,7 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
     try {
       const { downloadRatesPdf } = await import("./rates-pdf");
       await downloadRatesPdf(
-        exportRows, lang, q.d || t("allDest"), img("rates-cover.jpg"), img("mark.png"),
+        exportRows, lang, t("allDest"), img("rates-cover.jpg"), img("mark.png"),
         cat.people ?? [],
       );
     } catch {

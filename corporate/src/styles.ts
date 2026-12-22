@@ -68,8 +68,12 @@ export const CSS = `
 .ltc-dests button{flex:0 0 auto;min-width:126px;height:88px;border-radius:14px;border:1px solid rgba(255,255,255,.28);
   background:rgba(4,40,58,.55);backdrop-filter:blur(8px);color:#fff;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:6px;font-size:16px;font-weight:600;transition:all .15s}
-.ltc-dests button:hover{background:rgba(6,56,78,.7)}
-.ltc-dests button.on{border:2px solid #fff;background:rgba(3,34,50,.85);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.ltc-dests button:hover{background:rgba(6,56,78,.7);border-color:#75d7d1}
+.ltc-dests button.on{border-color:#9cf6ee;background:rgba(3,44,59,.9);
+  box-shadow:inset 0 0 0 1px #9cf6ee,inset 0 0 12px rgba(25,201,174,.35)}
+.ltc-dests button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.ltc-destination-art{display:block;flex:none;width:58px;height:58px;background-size:300% 200%;background-repeat:no-repeat}
+.ltc-dests button:has(.ltc-destination-art){gap:0}
 
 /* PDF export */
 .ltc-export{display:flex;align-items:flex-start;flex-direction:column;gap:6px;margin-top:14px}
@@ -211,7 +215,9 @@ export const CSS = `
   .ltc-dests button{min-width:0;height:34px;flex-direction:row;gap:4px;padding:0 4px;border-radius:8px;
     background:linear-gradient(#244f61,#102f42);box-shadow:0 2px 0 #071f2e;font-size:11px;line-height:1.1}
   .ltc-dests button svg{width:14px;height:14px;flex-shrink:0}
-  .ltc-dests button.on{background:linear-gradient(#148f81,#0d615e);border-width:1px;box-shadow:0 2px 0 #064a46}
+  .ltc-dests button.on{background:linear-gradient(#148f81,#0d615e);box-shadow:inset 0 0 0 1px #9cf6ee}
+  .ltc-destination-art{width:28px;height:28px}
+  .ltc-dests button:has(.ltc-destination-art){gap:2px}
   .ltc-export{align-items:center;margin-top:7px}
   .ltc-export .ltc-btn{height:32px;font-size:12px;padding:0 12px}
   .ltc-body{padding:8px 8px 24px}

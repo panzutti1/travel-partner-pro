@@ -95,6 +95,15 @@ const DEST: [RegExp, LucideIcon, string, string][] = [
 const destLook = (name: string) => DEST.find(([re]) => re.test(fold(name)));
 const img = (f: string) => `${import.meta.env.BASE_URL}img/${f}`;
 
+const DESTINATION_ART = [
+  /شرم|sharm/,
+  /غردق|hurghada/,
+  /جونه|gouna/,
+  /جلاله|galala/,
+  /سخنه|sokhna/,
+  /سفاجا|safaga/,
+];
+
 type Query = { d: string; h: string };
 const readQuery = (p: URLSearchParams): Query => ({
   d: p.get("d") ?? "",
@@ -337,6 +346,7 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
         <div className="ltc-dests" role="group" aria-label={t("destination")}>
           {dests.map((name) => {
             const Icon = destLook(name)?.[1] ?? Hotel;
+            const art = DESTINATION_ART.findIndex((pattern) => pattern.test(fold(name)));
             return (
               <button
                 key={name}
@@ -345,7 +355,17 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
                 className={q.d === name ? "on" : ""}
                 onClick={() => pickDest(name)}
               >
-                <Icon size={26} /> {destName(name, lang)}
+                {art >= 0 ? (
+                  <span
+                    className="ltc-destination-art"
+                    aria-hidden="true"
+                    style={{
+                      backgroundImage: `url(${img("destination-art.png")})`,
+                      backgroundPosition: `${(art % 3) * 50}% ${art < 3 ? 0 : 100}%`,
+                    }}
+                  />
+                ) : <Icon size={26} aria-hidden />}
+                <span>{destName(name, lang)}</span>
               </button>
             );
           })}

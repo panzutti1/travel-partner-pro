@@ -1,7 +1,7 @@
 // «Rate Sheet» — the spreadsheet-like editor of one hotel's corporate periods (owner 2026-12-20: «زي الإكسل بالظبط بس
 // شكل حديث»). Everything is a draft until «حفظ التعديلات», which sends the whole change in ONE step (corp_sheet_save:
 // all or nothing), so other periods are never lost and the site never shows an unsaved draft.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -75,6 +75,7 @@ export function RateSheet({
   today,
   onDirty,
   onPreview,
+  inline = false,
 }: {
   hotelId: string;
   hotelName: string;
@@ -83,6 +84,7 @@ export function RateSheet({
   today: string;
   onDirty?: (dirty: boolean) => void;
   onPreview?: () => void;
+  inline?: boolean;
 }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Period[]>(() => saved.map((p) => ({ ...p })));
@@ -91,6 +93,7 @@ export function RateSheet({
   const [del, setDel] = useState<number | null>(null);
   const [showExpired, setShowExpired] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
+  const mealsId = useId();
 
   // a fresh load (after saving) replaces the draft
   const savedSig = useMemo(() => JSON.stringify(saved), [saved]);
@@ -110,15 +113,16 @@ export function RateSheet({
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const changed = (p: Period) => !p.id || diff.rows.includes(p);
 
-  const addRow = () => {
+  const addRow = (newRoom = false) => {
     const last = [...rows].sort((a, b) => (a.to || "").localeCompare(b.to || "")).at(-1);
-    const from = last?.to ? addDays(last.to, 1) : today;
+    const from = newRoom ? last?.from || today : last?.to ? addDays(last.to, 1) : today;
+    const to = newRoom && last?.to ? last.to : addDays(from, 14);
     setRows((rs) => [
       ...rs,
       {
-        ...emptyPeriod(from, addDays(from, 14)),
+        ...emptyPeriod(from, to),
         meal: last?.meal ?? defaultMeal,
-        room: last?.room ?? "",
+        room: newRoom ? "" : last?.room ?? "",
         currency: last?.currency ?? "EGP",
       },
     ]);
@@ -135,7 +139,11 @@ export function RateSheet({
       toast.success(
         `اتحفظ — ${r.saved} فترة${r.archived ? ` و${r.archived} اتشالت` : ""}${r.live ? " · ظاهرة على الموقع بآخر أسعار" : ""}`,
       );
-      await qc.invalidateQueries({ queryKey: corpKeys.all });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: corpKeys.hotel(hotelId) }),
+        qc.invalidateQueries({ queryKey: corpKeys.dashboard }),
+        qc.invalidateQueries({ queryKey: corpKeys.preview(hotelId) }),
+      ]);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -173,10 +181,15 @@ export function RateSheet({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={addRow} size="sm">
+        <Button onClick={() => addRow()} size="sm" disabled={busy}>
           <Plus className="size-4" /> إضافة فترة سعرية
         </Button>
-        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+        {inline && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => addRow(true)}>
+            <Plus className="size-4" /> إضافة نوع غرفة
+          </Button>
+        )}
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
           <FileUp className="size-4" /> استيراد من Excel
         </Button>
         <input
@@ -226,7 +239,7 @@ export function RateSheet({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border">
+      <fieldset disabled={busy} className="min-w-0 overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[980px] border-collapse text-sm">
           <thead>
             <tr className="bg-muted/60 text-xs text-muted-foreground">
@@ -305,7 +318,7 @@ export function RateSheet({
                   </td>
                   <td className="p-1.5">
                     <Input
-                      list="corp-meals"
+                      list={mealsId}
                       value={r.meal}
                       aria-label={`نظام الإقامة — سطر ${i + 1}`}
                       onChange={(e) => set(i, { meal: e.target.value })}
@@ -390,12 +403,12 @@ export function RateSheet({
             )}
           </tbody>
         </table>
-        <datalist id="corp-meals">
+        <datalist id={mealsId}>
           {MEAL_PLANS.map((m) => (
             <option key={m} value={m} />
           ))}
         </datalist>
-      </div>
+      </fieldset>
       <p className="text-xs text-muted-foreground">
         الأسعار بتتكتب زي ما هي في عقد الشركات (مستقلة عن أسعار السيستم والتكلفة). نفس الغرفة ونظام
         الإقامة مينفعش يبقى لها فترتين متداخلتين. الفترة المنتهية بتفضل هنا للأرشيف وماتظهرش على

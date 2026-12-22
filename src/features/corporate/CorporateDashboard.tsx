@@ -5,11 +5,9 @@ import { Link } from "@tanstack/react-router";
 import {
   CalendarX2,
   Clock,
-  Eye,
   Globe,
   Hotel,
   ListOrdered,
-  Pencil,
   Plus,
   Search,
   Settings2,
@@ -19,18 +17,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SITE_URL, corpDashboardQuery, photoUrl } from "./api";
-import { STARS, type DashRow } from "./model";
-import { PreviewDialog } from "./PreviewDialog";
+import { CorporateRateCard } from "./CorporateRateCard";
 
 const fold = (s: string) =>
   s.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
-
-function statusOf(h: DashRow): [string, string] {
-  if (h.live) return ["على الموقع", "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"];
-  if (h.published) return ["منشور — مخفي", "bg-amber-500/15 text-amber-700 dark:text-amber-300"];
-  if (h.expired) return ["أسعار منتهية", "bg-red-500/12 text-red-700 dark:text-red-300"];
-  return ["مسودة", "bg-muted text-muted-foreground"];
-}
 
 const when = (iso: string | null) =>
   iso
@@ -46,20 +36,26 @@ export function CorporateDashboard() {
   const q = useQuery(corpDashboardQuery);
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<"" | "live" | "expired" | "pending">("");
-  const [preview, setPreview] = useState<DashRow | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const toggleEditor = (id: string) => {
+    if (dirty && !window.confirm("فيه تعديلات لسه ما اتحفظتش. تخرج من التعديل؟")) return;
+    setDirty(false);
+    setEditing((current) => (current === id ? null : id));
+  };
   const d = q.data;
 
   const rows = useMemo(() => {
     const t = fold(text);
     return (d?.hotels ?? []).filter(
       (h) =>
-        (!t || fold(`${h.name} ${h.code} ${h.destination}`).includes(t)) &&
+        h.id === editing || ((!t || fold(`${h.name} ${h.code} ${h.destination}`).includes(t)) &&
         (filter === "" ||
           (filter === "live" && h.live) ||
           (filter === "expired" && h.expired) ||
-          (filter === "pending" && !h.published)),
+          (filter === "pending" && !h.published))),
     );
-  }, [d, text, filter]);
+  }, [d, text, filter, editing]);
 
   const cards = [
     { k: "live" as const, label: "فندق منشور", value: d?.stats.published, icon: Globe },
@@ -160,79 +156,22 @@ export function CorporateDashboard() {
           </div>
         )}
         {!!rows.length && (
-          <div className="overflow-x-auto">
-            <table className="vx-stack w-full text-sm">
-              <thead className="bg-muted/60 text-xs text-muted-foreground">
-                <tr>
-                  <th className="p-3 text-start">الفندق</th>
-                  <th className="p-3 text-start">الوجهة</th>
-                  <th className="p-3 text-center">عدد الفترات</th>
-                  <th className="p-3 text-center">الحالة</th>
-                  <th className="p-3 text-start">آخر تحديث</th>
-                  <th className="p-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((h) => {
-                  const [st, tone] = statusOf(h);
-                  return (
-                    <tr key={h.id} className="border-t hover:bg-muted/30">
-                      <td className="p-3" data-label="الفندق">
-                        <div className="flex items-center gap-3">
-                          <Thumb path={h.photo} />
-                          <div>
-                            <div className="font-medium">{h.name}</div>
-                            <div className="text-xs text-amber-500">{STARS(h.stars)}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-3" data-label="الوجهة">
-                        {h.destination || "—"}
-                      </td>
-                      <td className="p-3 text-center tabular-nums" data-label="عدد الفترات">
-                        {h.valid_periods}
-                        {h.periods > h.valid_periods && (
-                          <span className="text-xs text-muted-foreground">
-                            {" "}
-                            (+{h.periods - h.valid_periods} منتهية)
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-3 text-center" data-label="الحالة">
-                        <span
-                          className={cn("rounded-full px-2.5 py-1 text-xs font-medium", tone)}
-                          title={h.missing.join("، ")}
-                        >
-                          {st}
-                        </span>
-                      </td>
-                      <td className="p-3 text-muted-foreground" data-label="آخر تحديث">
-                        {when(h.updated_at)}
-                      </td>
-                      <td className="p-3">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => setPreview(h)}>
-                            <Eye className="size-4" /> معاينة
-                          </Button>
-                          <Button variant="outline" size="sm" asChild>
-                            <Link to="/corporate-b2b-hotel" search={{ id: h.id, tab: "rates" }}>
-                              <Pencil className="size-4" /> تعديل
-                            </Link>
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="grid gap-3 bg-muted/30 p-3 sm:p-4">
+            {rows.map((h) => (
+              <CorporateRateCard
+                key={h.id}
+                hotel={h}
+                editing={editing === h.id}
+                onToggle={() => toggleEditor(h.id)}
+                onDirty={setDirty}
+              />
+            ))}
           </div>
         )}
         {d && !!d.hotels.length && !rows.length && (
           <p className="p-6 text-sm text-muted-foreground">مفيش نتايج.</p>
         )}
       </section>
-      {preview && <PreviewDialog hotelId={preview.id} onClose={() => setPreview(null)} />}
     </div>
   );
 }

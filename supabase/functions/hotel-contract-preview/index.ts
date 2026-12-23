@@ -139,7 +139,8 @@ Deno.serve(async (req) => {
       }
       snapshot = parsePickalbatros(pages);
     } finally {
-      await pdf.destroy();
+      // unpdf's serverless document exposes cleanup, not the loading task's destroy method.
+      await pdf.cleanup?.();
     }
     const insert = await db.from("hotel_contract_previews")
       .upsert({ source, source_kind, digest, template, snapshot }, { onConflict: "template,digest", ignoreDuplicates: true })

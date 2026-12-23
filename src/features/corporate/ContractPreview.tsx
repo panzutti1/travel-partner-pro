@@ -145,8 +145,9 @@ function ContractPreview() {
         <>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <strong>{batch.snapshot.hotels.length} فندق</strong>
+            <span>{batch.snapshot.hotels.filter((name) => mappings.some((m) => m.source_hotel === name && !m.source_room)).length} فندق مربوط</span>
             <span>{rates.length} سطر سعر</span>
-            <span>{matched} مطابق</span>
+            <span>{matched} سطر مطابق بالفندق والغرفة</span>
             <span>{rates.length - matched} محتاج مطابقة</span>
             <span>{batch.snapshot.issues.length + batch.snapshot.rules.filter((r) => r.status === "review").length} بند للمراجعة</span>
           </div>

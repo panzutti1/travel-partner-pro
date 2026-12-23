@@ -57,3 +57,24 @@ create policy hotel_contract_mappings_update on public.hotel_contract_mappings
         and r.room_type_id = hotel_contract_mappings.room_type_id and r.is_active
     ))
   );
+
+-- Verified exact agreement names against the existing Valley X hotel codes.
+-- Albatros Makadi Resort has no confirmed code and stays in the review queue.
+insert into public.hotel_contract_mappings (template, source_hotel, source_room, accommodation_id)
+select 'pickalbatros-hrg', verified.source_hotel, '', a.id
+from (values
+  ('Pickalbatros White Beach Resort Hurghada', 'H-0069'),
+  ('Pickalbatros Blu Spa Resort (Adults only) Ultra All-Inclusive Hurghada', 'H-0079'),
+  ('Pickalbatros Dana Beach Resort Hurghada', 'H-0023'),
+  ('Pickalbatros Citadel Resort Sahl Hasheesh', 'H-0031'),
+  ('Pickalbatros Palace Resort Hurghada', 'H-0032'),
+  ('Beach Albatros Resort Hurghada', 'H-0022'),
+  ('Pickalbatros Aqua Park Resort Hurghada', 'H-0020'),
+  ('Pickalbatros Aqua Blu Resort Hurghada', 'H-0024'),
+  ('Pickalbatros Aqua Vista Resort Hurghada', 'H-0025'),
+  ('Pickalbatros Water Valley Hurghada', 'H-0070'),
+  ('Pickalbatros Jungle Aqua Park Resort Hurghada', 'H-0017'),
+  ('Pickalbatros Alf Leila Wa Leila Resort Hurghada', 'H-0018')
+) as verified(source_hotel, hotel_code)
+join public.accommodations a on a.code = verified.hotel_code
+on conflict (template, source_hotel, source_room) do nothing;

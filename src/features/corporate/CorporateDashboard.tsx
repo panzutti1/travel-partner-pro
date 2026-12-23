@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SITE_URL, corpDashboardQuery, photoUrl } from "./api";
 import { CorporateRateCard } from "./CorporateRateCard";
+import { ContractPreviewButton } from "./ContractPreview";
 
 const fold = (s: string) =>
   s.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
@@ -71,6 +72,7 @@ export function CorporateDashboard() {
         description="إدارة أسعار الشركات (أسعار تعاقدية) — بتظهر على موقع الشركات أول ما تتحفظ وتتنشر."
         actions={
           <>
+            <ContractPreviewButton />
             <Button variant="outline" asChild>
               <a href={SITE_URL} target="_blank" rel="noreferrer">
                 <Globe className="size-4" /> موقع الشركات

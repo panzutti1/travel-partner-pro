@@ -2,9 +2,9 @@ export type TextItem = { text: string; x: number; y: number; w: number };
 export type Page = { page: number; items: TextItem[] };
 export type Rule = {
   page: number; text: string; kind: "commission" | "gala" | "child" | "occupancy" | "term";
-  status: "explicit" | "review"; hotel?: string; room?: string;
-  percent?: number; amount?: number; minAge?: number; maxAge?: number; child?: number;
-  basis?: string; reason?: string; from?: string; to?: string;
+  status: "explicit" | "review"; hotel?: string | undefined; room?: string | undefined;
+  percent?: number | undefined; amount?: number | undefined; minAge?: number | undefined; maxAge?: number | undefined; child?: number | undefined;
+  basis?: string | undefined; reason?: string | undefined; from?: string | undefined; to?: string | undefined;
 };
 export type Rate = {
   page: number; hotel: string; room: string; from: string; to: string;

@@ -287,7 +287,7 @@ function currentInternal(rate: Rate, mapping: Mapping, seasons: SeasonRow[], kin
 }
 
 function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSave, busy, loading }: {
-  id: string; room: string; mapping?: Mapping; rates: Rate[]; rooms: InternalRoom[];
+  id: string; room: string; mapping: Mapping | undefined; rates: Rate[]; rooms: InternalRoom[];
   periods: Period[]; internal: SeasonRow[]; busy: boolean; loading: boolean;
   onSave: (patch: Omit<Mapping, "source_hotel" | "source_room" | "accommodation_id">) => void;
 }) {

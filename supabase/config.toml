@@ -1,1 +1,5 @@
 project_id = "xdirzjppdtluoovzhnul"
+
+[functions.hotel-contract-preview]
+# The handler verifies the caller with Auth and checks corporate.manage before processing a file.
+verify_jwt = false

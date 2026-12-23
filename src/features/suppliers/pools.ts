@@ -77,6 +77,39 @@ export async function poolBack(a: {
   if (r.error) fail(r.error, "تعذر الحفظ");
 }
 
+/** «حوّل بين الرصيد والتأمين» (owner 2026-12-23): the money stays with him, only its pool changes. */
+export async function movePool(a: {
+  key: string;
+  party: string;
+  currency: string;
+  from: Pool;
+  amount: number;
+  reason: string;
+}) {
+  const r = await supabase.rpc("supplier_pool_move", {
+    _key: a.key,
+    _party: a.party,
+    _currency: a.currency,
+    _from: a.from,
+    _amount: a.amount,
+    _reason: a.reason,
+  });
+  if (r.error) fail(r.error, "تعذر التحويل");
+}
+
+/** Both pools after moving `amount` out of `from` — null when the amount can't be moved. */
+export function afterMove(
+  pools: { balance: number; insurance: number },
+  from: Pool,
+  amount: number,
+): { balance: number; insurance: number } | null {
+  if (!(amount > 0) || amount > pools[from] + 0.001) return null;
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return from === "balance"
+    ? { balance: r(pools.balance - amount), insurance: r(pools.insurance + amount) }
+    : { balance: r(pools.balance + amount), insurance: r(pools.insurance - amount) };
+}
+
 /** Pools of many suppliers (empty for users who may not see them). */
 export function supplierPoolsQuery(ids: string[]) {
   const sorted = [...new Set(ids)].sort();

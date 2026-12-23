@@ -284,11 +284,13 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
         ? side === "customer"
           ? "حجز"
           : "تكلفة حجز"
-        : r.entry_type === "pool_use"
-          ? "خصم من رصيدنا / التأمين"
-          : r.entry_type === "addition" || r.entry_type === "opening_due"
-            ? ""
-            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
+        : r.entry_type === "pool_move"
+          ? "تحويل بين الرصيد والتأمين"
+          : r.entry_type === "pool_use"
+            ? "خصم من رصيدنا / التأمين"
+            : r.entry_type === "addition" || r.entry_type === "opening_due"
+              ? ""
+              : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
     return {
       date: opening ? "" : r.entry_date,
       text: [what, opening ? "" : r.description].filter(Boolean).join(" — "),

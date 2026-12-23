@@ -192,13 +192,15 @@ export async function buildStatementWorkbook(
           ? cust
             ? "حجز"
             : "تكلفة حجز"
-          : r.entry_type === "pool_use"
-            ? "خصم من رصيدنا / التأمين"
-            : r.entry_type === "addition"
-              ? "إضافة"
-              : r.entry_type === "opening_due"
-                ? "رصيد افتتاحي"
-              : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
+          : r.entry_type === "pool_move"
+            ? "تحويل بين الرصيد والتأمين"
+            : r.entry_type === "pool_use"
+              ? "خصم من رصيدنا / التأمين"
+              : r.entry_type === "addition"
+                ? "إضافة"
+                : r.entry_type === "opening_due"
+                  ? "رصيد افتتاحي"
+                  : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
       r.description,
       Number(r.charge) || null,
       Number(r.payment) || null,
@@ -219,23 +221,7 @@ export async function buildStatementWorkbook(
   );
 
   // ---- bookings
-  const b = sheet(wb, "الحجوزات", [
-    13,
-    14,
-    12,
-    26,
-    13,
-    13,
-    8,
-    13,
-    12,
-    7,
-    46,
-    14,
-    15,
-    15,
-    15,
-  ]);
+  const b = sheet(wb, "الحجوزات", [13, 14, 12, 26, 13, 13, 8, 13, 12, 7, 46, 14, 15, 15, 15]);
   const bh = [
     "رقم الحجز",
     "الحالة",

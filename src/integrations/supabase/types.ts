@@ -17838,6 +17838,17 @@ export type Database = {
         };
         Returns: Json;
       };
+      supplier_pool_move: {
+        Args: {
+          _amount: number;
+          _currency: string;
+          _from: string;
+          _key: string;
+          _party: string;
+          _reason: string;
+        };
+        Returns: Json;
+      };
       supplier_pool_back: {
         Args: {
           _account: string;

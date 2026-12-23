@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowDownToLine,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUpFromLine,
   BedDouble,
@@ -81,7 +82,7 @@ import {
   supplierStanding,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
-import { PoolRequestDialog, PoolsBlock } from "./SupplierMoney";
+import { PoolMoveDialog, PoolRequestDialog, PoolsBlock } from "./SupplierMoney";
 import { SupplierMoves } from "./SupplierMoves";
 import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
 import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
@@ -1208,6 +1209,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   const [panel, setPanel] = useState<"all" | "collect" | "wht" | "bookings" | null>(null);
   const [pay, setPay] = useState<{ wht: boolean } | null>(null);
   const [excelBusy, setExcelBusy] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [stmtPdf, setStmtPdf] = useState(false);
   const [stmtXlsBusy, setStmtXlsBusy] = useState(false);
   const [period, setPeriod] = useState<Period>(NO_PERIOD);
@@ -1645,6 +1647,14 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
             value={listOrDash(pools.insurance)}
             hint="ضمان عنده — مابيتخصمش غير لما تختار"
             tone="info"
+            action={
+              p.can.pay &&
+              Object.keys(pools.balance).length + Object.keys(pools.insurance).length > 0 ? (
+                <Button size="sm" variant="outline" onClick={() => setMoving(true)}>
+                  <ArrowLeftRight className="size-4" /> حوّل بين الرصيد والتأمين
+                </Button>
+              ) : undefined
+            }
           />
         </div>
       )}
@@ -1965,6 +1975,8 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
           <PoolRequestDialog p={p} pool="balance" onClose={() => setPay(null)} />
         ))}
 
+      {moving && <PoolMoveDialog p={p} onClose={() => setMoving(false)} />}
+
       {stmtPdf && (
         <StatementDialog
           party={p.party.id}
@@ -2032,6 +2044,7 @@ export function MoneyCard({
   icon,
   tone,
   future,
+  action,
 }: {
   label: string;
   value: React.ReactNode;
@@ -2040,6 +2053,8 @@ export function MoneyCard({
   tone?: "info" | "good" | "bad" | undefined;
   /** the coming bookings, in small text under the card */
   future?: string | undefined;
+  /** a button under the card */
+  action?: React.ReactNode;
 }) {
   return (
     <div
@@ -2068,6 +2083,7 @@ export function MoneyCard({
       <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
       {future && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{future}</p>}
+      {action && <div className="mt-2 print:hidden">{action}</div>}
     </div>
   );
 }

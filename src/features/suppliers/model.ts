@@ -316,7 +316,7 @@ export type SupplierProfile = {
     | null;
   insurance_log:
     | {
-        kind: "paid" | "used" | "back";
+        kind: "paid" | "used" | "back" | "moved";
         pool?: "balance" | "insurance" | null;
         at: string;
         date: string;

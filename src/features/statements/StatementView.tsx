@@ -243,7 +243,9 @@ export function StatementView({
             <Figure
               label={cust ? "اتحول منه لينا" : "اتحول مننا له"}
               hint={[
-                t.wht > 0.005 ? `+ خصم 3% تحت حساب الضريبة ${formatMoney(t.wht, currency)} (إشعار خصم)` : "",
+                t.wht > 0.005
+                  ? `+ خصم 3% تحت حساب الضريبة ${formatMoney(t.wht, currency)} (إشعار خصم)`
+                  : "",
                 t.pending > 0
                   ? `ومستني تأكيد الحسابات ${formatMoney(t.pending, currency)} (مش محسوب)`
                   : `${d.moves.filter((m) => m.direction === (cust ? "in" : "out")).length} حركة`,
@@ -684,13 +686,15 @@ function Ledger({
                     ? cust
                       ? "حجز"
                       : "تكلفة حجز"
-                    : r.entry_type === "pool_use"
-                      ? "خصم من رصيدنا / التأمين"
-                      : r.entry_type === "addition"
-                        ? "إضافة"
-                        : r.entry_type === "opening_due"
-                          ? "رصيد افتتاحي"
-                        : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
+                    : r.entry_type === "pool_move"
+                      ? "تحويل بين الرصيد والتأمين"
+                      : r.entry_type === "pool_use"
+                        ? "خصم من رصيدنا / التأمين"
+                        : r.entry_type === "addition"
+                          ? "إضافة"
+                          : r.entry_type === "opening_due"
+                            ? "رصيد افتتاحي"
+                            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
                 <p className="text-xs text-muted-foreground">{r.description}</p>
               </td>
               <td className="px-3 py-2 text-end tabular-nums">

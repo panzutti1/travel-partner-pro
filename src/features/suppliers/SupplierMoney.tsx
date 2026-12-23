@@ -7,7 +7,15 @@ import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownToLine, HandCoins, Loader2, Send, ShieldCheck, Wallet } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  HandCoins,
+  Loader2,
+  Send,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,7 +29,15 @@ import { newKey } from "@/features/finance/model";
 import { createRequest, sourcesQuery } from "@/features/transfer-requests/api";
 import { PURPOSES, STATUS } from "@/features/transfer-requests/model";
 import { supplierKeys } from "./api";
-import { POOL_WORD, applyPool, fillOldest, poolBack, type Pool } from "./pools";
+import {
+  POOL_WORD,
+  afterMove,
+  applyPool,
+  fillOldest,
+  movePool,
+  poolBack,
+  type Pool,
+} from "./pools";
 import type { SupplierProfile } from "./model";
 
 const num = (s: string) => {
@@ -618,17 +634,179 @@ function BackDialog({
   );
 }
 
+/** «حوّل بين الرصيد والتأمين»: any amount from one pool to the other, both ways, with a reason. */
+export function PoolMoveDialog({
+  p,
+  from: first,
+  currency: cur0,
+  onClose,
+}: {
+  p: SupplierProfile;
+  from?: Pool;
+  currency?: string;
+  onClose: () => void;
+}) {
+  const refresh = useRefresh(p.party.id);
+  const list = (p.pools ?? []).filter((x) => Number(x.balance) > 0 || Number(x.insurance) > 0);
+  const [key] = useState(newKey);
+  const [currency, setCurrency] = useState(cur0 ?? list[0]?.currency ?? "EGP");
+  const row = list.find((x) => x.currency === currency);
+  const pools = { balance: Number(row?.balance ?? 0), insurance: Number(row?.insurance ?? 0) };
+  const [from, setFrom] = useState<Pool>(first ?? (pools.balance > 0 ? "balance" : "insurance"));
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const accountOwed = Number((p.opening ?? []).find((o) => o.currency === currency)?.owed ?? 0);
+  const to: Pool = from === "balance" ? "insurance" : "balance";
+  const after = afterMove(pools, from, num(amount));
+  const save = useMutation({
+    mutationFn: () => {
+      const a = num(amount);
+      if (!(a > 0)) throw new Error("اكتب المبلغ");
+      if (!afterMove(pools, from, a))
+        throw new Error(`المبلغ أكبر من ${POOL_WORD[from].the} اللي عنده`);
+      if (reason.trim().length < 2) throw new Error("اكتب السبب");
+      return movePool({ key, party: p.party.id, currency, from, amount: a, reason: reason.trim() });
+    },
+    onSuccess: () => {
+      toast.success(
+        `اتحوّل ${formatMoney(num(amount), currency)} من ${POOL_WORD[from].the} لـ${POOL_WORD[to].the}`,
+      );
+      refresh();
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر التحويل"),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogTitle>حوّل بين الرصيد والتأمين — {p.party.name}</DialogTitle>
+        <DialogDescription>
+          الفلوس بتفضل عند المورد، بس بتتنقل من الرصيد للتأمين أو العكس. مفيش حركة على الخزنة ولا
+          البنك.
+        </DialogDescription>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="اتجاه التحويل">
+          {(["balance", "insurance"] as const).map((x) => (
+            <Button
+              key={x}
+              type="button"
+              size="sm"
+              variant={from === x ? "default" : "outline"}
+              aria-pressed={from === x}
+              disabled={pools[x] <= 0}
+              onClick={() => {
+                setFrom(x);
+                setAmount("");
+                setError("");
+              }}
+            >
+              {x === "balance" ? "من الرصيد للتأمين" : "من التأمين للرصيد"}
+            </Button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label={`المبلغ (${currency})`}
+            type="number"
+            min={0}
+            max={pools[from]}
+            step="0.01"
+            dir="ltr"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          {list.length > 1 && (
+            <SelectField
+              label="العملة"
+              value={currency}
+              onChange={(e) => {
+                const next = list.find((x) => x.currency === e.target.value);
+                setCurrency(e.target.value);
+                setFrom(Number(next?.balance ?? 0) > 0 ? "balance" : "insurance");
+                setAmount("");
+              }}
+            >
+              {list.map((x) => (
+                <option key={x.currency} value={x.currency}>
+                  {x.currency}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          <div className="flex items-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAmount(String(pools[from]))}
+            >
+              كل {POOL_WORD[from].the} ({formatMoney(pools[from], currency)})
+            </Button>
+          </div>
+          <TextAreaField
+            label="السبب"
+            className="sm:col-span-2"
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="بيظهر في كشف حساب المورد"
+          />
+        </div>
+        <dl className="grid grid-cols-2 gap-2 text-sm">
+          {(["balance", "insurance"] as const).map((x) => (
+            <div key={x} className="rounded-xl border px-3 py-2">
+              <dt className="text-xs text-muted-foreground">{POOL_WORD[x].title}</dt>
+              <dd className="tabular-nums">
+                {formatMoney(pools[x], currency)}
+                {after && (
+                  <>
+                    {" ← "}
+                    <b>{formatMoney(after[x], currency)}</b>
+                  </>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-muted-foreground">
+          {from === "balance"
+            ? "التأمين مابيتخصمش منه لوحده — المقاصة التلقائية بتخصم من الرصيد بس."
+            : "بعد التحويل، المقاصة التلقائية ممكن تخصم من الرصيد على الحجوزات."}
+          {from === "insurance" && accountOwed > 0.005
+            ? ` وعلينا للمورد ${formatMoney(accountOwed, currency)} مديونية على الحساب هتتغطى من المبلغ الأول.`
+            : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <ArrowLeftRight className="size-4" />
+            )}
+            حوّل
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={save.isPending}>
+            إلغاء
+          </Button>
+          <FormError message={error} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 const LOG: Record<string, { label: string; cls: string }> = {
   paid: { label: "دفعنا", cls: "bg-sky-500/12 text-sky-700 dark:text-sky-300" },
   used: { label: "اتخصم من اللي علينا", cls: "bg-amber-500/12 text-amber-700 dark:text-amber-300" },
   back: { label: "رجعلنا", cls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+  moved: { label: "اتحوّل", cls: "bg-violet-500/12 text-violet-700 dark:text-violet-300" },
 };
 const POOL_TAG: Record<Pool, string> = { balance: "رصيد", insurance: "تأمين" };
 
 type Dlg =
   | null
   | { kind: "request"; pool: Pool }
-  | { kind: "apply" | "back"; pool: Pool; currency: string; balance: number };
+  | { kind: "apply" | "back" | "move"; pool: Pool; currency: string; balance: number };
 
 /** Our balance and insurance with him, requests and the log, on the «الفلوس» tab. */
 export function PoolsBlock({ p }: { p: SupplierProfile }) {
@@ -665,6 +843,14 @@ export function PoolsBlock({ p }: { p: SupplierProfile }) {
             onClick={() => setDialog({ kind: "back", pool, currency, balance: amount })}
           >
             <ArrowDownToLine className="size-4" /> رجّعه لحسابنا
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setDialog({ kind: "move", pool, currency, balance: amount })}
+          >
+            <ArrowLeftRight className="size-4" />{" "}
+            {pool === "balance" ? "حوّله لتأمين" : "حوّله لرصيد"}
           </Button>
         </div>
       )}
@@ -742,7 +928,13 @@ export function PoolsBlock({ p }: { p: SupplierProfile }) {
               <li key={k} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <span className={cn("rounded-full px-2 py-0.5 text-xs", LOG[l.kind]?.cls)}>
                   {LOG[l.kind]?.label}
-                  {l.pool ? ` · ${POOL_TAG[l.pool]}` : ""}
+                  {l.kind === "moved"
+                    ? l.pool === "balance"
+                      ? " · من الرصيد للتأمين"
+                      : " · من التأمين للرصيد"
+                    : l.pool
+                      ? ` · ${POOL_TAG[l.pool]}`
+                      : ""}
                 </span>
                 <span className="text-xs text-muted-foreground">{dateAr(l.date)}</span>
                 <span dir="ltr" className="text-xs">
@@ -784,6 +976,14 @@ export function PoolsBlock({ p }: { p: SupplierProfile }) {
             // per booking (all its periods): what is still open after requests
             remaining: Math.max(Number(x.remaining) - Number(x.requested), 0),
           }))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "move" && (
+        <PoolMoveDialog
+          p={p}
+          from={dialog.pool}
+          currency={dialog.currency}
           onClose={() => setDialog(null)}
         />
       )}

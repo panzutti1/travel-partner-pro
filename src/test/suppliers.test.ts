@@ -202,6 +202,15 @@ describe("supplier balance pools", () => {
     expect(fillOldest(1000, rows)).toEqual({ a: "100", b: "300", c: "50" });
     expect(fillOldest(0, rows)).toEqual({});
   });
+  it("moves money between the balance and the insurance, both ways, never above the pool", async () => {
+    const { afterMove } = await import("@/features/suppliers/pools");
+    const pools = { balance: 5000, insurance: 7500 };
+    expect(afterMove(pools, "balance", 1000.5)).toEqual({ balance: 3999.5, insurance: 8500.5 });
+    expect(afterMove(pools, "insurance", 7500)).toEqual({ balance: 12500, insurance: 0 });
+    expect(afterMove(pools, "balance", 5000.01)).toBeNull();
+    expect(afterMove(pools, "balance", 0)).toBeNull();
+    expect(afterMove(pools, "balance", NaN)).toBeNull();
+  });
   it("«مستحق لينا» counts our balance, never the insurance", async () => {
     const { owedToUs } = await import("@/features/suppliers/model");
     expect(

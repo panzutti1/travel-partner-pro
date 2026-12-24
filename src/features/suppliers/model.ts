@@ -779,6 +779,8 @@ export function supTotals(
  * for the page and the supplier statement PDF (owner 2026-12-07: «زي صفحة المورد في السيستم»): the server's
  * booking-group settlements (payable − our credit; a currency with an incomplete cost is left out) + what we still
  * owe him of his opening / additions, then `owedAfterCheckIn`. `insurance` = the insurance pool.
+ * Our free balance with him («رصيد», not the insurance) is money he owes us (owner 2026-12-24: «رصيد عند المورد …
+ * مش بيظهر في الصافي»): it joins `after.ahead` and the net. `advance` = only what we paid on bookings not started yet.
  */
 export function supplierStanding(
   p: Pick<SupplierProfile, "bookings"> & {
@@ -803,12 +805,24 @@ export function supplierStanding(
   for (const cur of incomplete) delete owed[cur];
   for (const o of p.opening ?? [])
     if (!incomplete.has(o.currency)) owed[o.currency] = (owed[o.currency] ?? 0) + Number(o.owed);
-  const after = owedAfterCheckIn(owed, p.bookings);
+  const booked = owedAfterCheckIn(owed, p.bookings);
+  const pools = poolTotals(p);
+  const advance = booked.ahead;
+  const ahead: Record<string, number> = { ...advance };
+  /** everything, the coming bookings included, signed like `net`: minus = we owe him */
+  const total: Record<string, number> = {};
+  for (const [c, v] of Object.entries(owed)) total[c] = Math.round(-v * 100) / 100;
+  for (const [c, v] of Object.entries(pools.balance)) {
+    if (incomplete.has(c)) continue;
+    ahead[c] = Math.round(((ahead[c] ?? 0) + v) * 100) / 100;
+    total[c] = Math.round(((total[c] ?? 0) + v) * 100) / 100;
+  }
+  const after = { ...booked, ahead };
   /** «إجمالي الرصيد» signed: minus = we owe him */
   const net: Record<string, number> = {};
   for (const c of new Set([...Object.keys(after.now), ...Object.keys(after.ahead)]))
     net[c] = Math.round(((after.ahead[c] ?? 0) - (after.now[c] ?? 0)) * 100) / 100;
-  return { owed, incomplete, after, net, insurance: poolTotals(p).insurance };
+  return { owed, incomplete, after, advance, total, net, insurance: pools.insurance };
 }
 
 export function owedAfterCheckIn(

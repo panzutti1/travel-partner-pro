@@ -70,6 +70,18 @@ describe("supplierStanding (supplier page cards = statement PDF)", () => {
     expect(s.after.future).toEqual({ EGP: 27000 });
     expect(s.net).toEqual({ EGP: -750 });
   });
+  it("our free balance with him is in the net, the insurance is not (owner 2026-12-24)", () => {
+    const pools = [{ balance: 5000000, currency: "EGP", insurance: 7500000 }];
+    const s = supplierStanding({ ...profile, pools } as never, settle as never);
+    expect(s.after.ahead).toEqual({ EGP: 5000000 });
+    expect(s.after.now).toEqual({ EGP: 750 });
+    expect(s.net).toEqual({ EGP: 4999250 });
+    expect(s.total).toEqual({ EGP: 4972250 });
+    expect(s.advance).toEqual({});
+    // no bookings and no opening: the balance alone
+    const only = supplierStanding({ bookings: [], opening: [], pools } as never, []);
+    expect(only.net).toEqual({ EGP: 5000000 });
+  });
   it("leaves out a currency whose cost is incomplete", () => {
     const s = supplierStanding(
       profile as never,

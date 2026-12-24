@@ -57,6 +57,21 @@ describe("financial center breakdown", () => {
     expect(mismatch(100, 99.5)).toBe(0.5);
   });
 
+  it("the partner's loan is its own liability group, and lowers the net", () => {
+    const withLoan = { ...now, liabilities: { ...now.liabilities, partner_loan: 5300000 } };
+    const l = groups(withLoan, "liability");
+    expect(l.at(-1)).toMatchObject({ key: "partner", total: 5300000 });
+    expect(totalOf(l)).toBe(6979119);
+    const w = waterfall(withLoan);
+    expect(w.at(-2)).toMatchObject({ key: "liability:partner", amount: -5300000 });
+    expect(w.at(-1)!.amount).toBe(11704001.59);
+    expect(tableRows(items(withLoan), "الشريك", "liability").map((x) => x.key)).toEqual([
+      "partner_loan",
+    ]);
+    // nothing owed = no empty group
+    expect(groups(now, "liability").some((g) => g.key === "partner")).toBe(false);
+  });
+
   it("the design's colours", () => {
     expect(groups(now, "asset").map((g) => g.color)).toEqual(["#8B5CF6", "#3B82F6", "#10B981"]);
     expect(groups(now, "liability").map((g) => g.color)).toEqual(["#EF4444", "#F97316", "#F59E0B"]);

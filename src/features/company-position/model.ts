@@ -28,6 +28,7 @@ export const LIABILITY_LINES: { key: keyof PositionLiabilities; label: string }[
   { key: "salaries", label: "مرتبات مستحقة" },
   { key: "taxes", label: "ضرائب مستحقة" },
   { key: "custody", label: "عهد وسلف علينا للموظفين" },
+  { key: "partner_loan", label: "قرض من الشريك (مستر عاطف)" },
 ];
 
 /** change in % from the first to the last value; null when the start is 0 */

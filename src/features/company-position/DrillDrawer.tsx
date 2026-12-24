@@ -50,6 +50,7 @@ const GL: Partial<Record<ItemKey, { prefixes: string[]; sign: 1 | -1 }>> = {
   custody_liability: { prefixes: ["1250"], sign: -1 },
   salaries: { prefixes: ["2300"], sign: -1 },
   taxes: { prefixes: ["2200", "2210"], sign: -1 },
+  partner_loan: { prefixes: ["25"], sign: -1 },
 };
 
 /** the records of one line; null when the line has no record source (then only the figure is shown) */

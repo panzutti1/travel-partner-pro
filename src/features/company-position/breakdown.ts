@@ -5,7 +5,7 @@ import type { PositionNow, PositionPoint } from "./api";
 import { changePct, r2 } from "./model";
 
 export type Side = "asset" | "liability";
-export type GroupKey = "suppliers" | "customers" | "cash" | "staff";
+export type GroupKey = "suppliers" | "customers" | "cash" | "staff" | "partner";
 export type ItemKey =
   | "insurance"
   | "sup_free"
@@ -21,7 +21,8 @@ export type ItemKey =
   | "suppliers_opening"
   | "salaries"
   | "taxes"
-  | "custody_liability";
+  | "custody_liability"
+  | "partner_loan";
 
 export type Item = {
   key: ItemKey;
@@ -52,6 +53,7 @@ export const COLORS = {
   "liability:customers": "#EF4444",
   "liability:suppliers": "#F97316",
   "liability:staff": "#F59E0B",
+  "liability:partner": "#BE185D",
   net: "#1D4ED8",
 } as const;
 
@@ -204,6 +206,15 @@ export function items(now: PositionNow): Item[] {
       value: n(l.custody),
       how: "رصيد حساب سلف وعهد الموظفين (دائن) من الدفاتر.",
     },
+    {
+      key: "partner_loan",
+      side: "liability",
+      group: "partner",
+      label: "قرض من الشريك (مستر عاطف)",
+      code: "2501",
+      value: n(l.partner_loan),
+      how: "كل اللي مستر عاطف دفعه من حسابه للشركة أو بالنيابة عنها، ناقص اللي الشركة سددتهوله — من الدفاتر.",
+    },
   ];
 }
 
@@ -219,20 +230,24 @@ const GROUP_DEF: { side: Side; key: GroupKey; label: string; short: string }[] =
   },
   { side: "liability", key: "suppliers", label: "مستحقات للموردين", short: "مستحقات الموردين" },
   { side: "liability", key: "staff", label: "المرتبات والضرائب", short: "المرتبات والضرائب" },
+  { side: "liability", key: "partner", label: "قرض من الشريك", short: "قرض الشريك" },
 ];
 
-/** the three groups of one side, in the design's fixed order (zero groups kept so the legend stays the same) */
+/** the three groups of one side, in the design's fixed order (zero groups kept so the legend stays the same,
+ *  except the partner's loan: shown only while the company owes him) */
 export function groups(now: PositionNow, side: Side): Group[] {
   const all = items(now);
-  return GROUP_DEF.filter((g) => g.side === side).map((g) => {
-    const its = all.filter((x) => x.side === side && x.group === g.key);
-    return {
-      ...g,
-      color: COLORS[`${side}:${g.key}` as keyof typeof COLORS],
-      total: r2(its.reduce((s, x) => s + x.value, 0)),
-      items: its,
-    };
-  });
+  return GROUP_DEF.filter((g) => g.side === side)
+    .map((g) => {
+      const its = all.filter((x) => x.side === side && x.group === g.key);
+      return {
+        ...g,
+        color: COLORS[`${side}:${g.key}` as keyof typeof COLORS],
+        total: r2(its.reduce((s, x) => s + x.value, 0)),
+        items: its,
+      };
+    })
+    .filter((g) => g.key !== "partner" || Math.abs(g.total) > 0.004);
 }
 
 export const totalOf = (gs: { total: number }[]) => r2(gs.reduce((s, g) => s + g.total, 0));
@@ -261,7 +276,7 @@ export type WaterStep = {
   group?: GroupKey;
 };
 
-/** the waterfall in the design's order: supplier, customer and cash assets up, then the three liabilities down, then the net */
+/** the waterfall in the design's order: supplier, customer and cash assets up, then the liabilities down, then the net */
 export function waterfall(now: PositionNow): WaterStep[] {
   const steps: WaterStep[] = [];
   let run = 0;
@@ -351,7 +366,9 @@ export function liabilityNote(now: PositionNow): string {
       ? "مثل مقدمات وتسويات لحجوزات مستقبلية."
       : top.key === "suppliers"
         ? "على حجوزات بدأ تنفيذها."
-        : "حسب الدفاتر.";
+        : top.key === "partner"
+          ? "لازم الشركة تسدده."
+          : "حسب الدفاتر.";
   return `معظم التزامات الشركة (${fmtPct(pctOf(top.total, tl))}) عبارة عن ${top.label} ${why}`;
 }
 

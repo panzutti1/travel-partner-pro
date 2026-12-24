@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { simulateRate } from "../features/corporate/contractPricing";
+import { contractPrice } from "../features/corporate/contractPricing";
 import type { Rate } from "../../supabase/functions/_shared/pickalbatros";
 
 const rate: Rate = {
@@ -8,24 +8,28 @@ const rate: Rate = {
   unit: "DBL_OR_UNIT", status: "explicit", source: "11500.00 EGP",
 };
 
-describe("contract pricing preview", () => {
-  it("does not assume the cost basis or the channel markup", () => {
-    expect(simulateRate(rate, { cost: "", internal: "10", corporate: "" }, []).cost).toBeNull();
-    expect(simulateRate(rate, { cost: "gross", internal: "0", corporate: "" }, []))
-      .toEqual({ cost: 11500, internal: 11500, corporate: null, review: false });
+describe("Pickalbatros contract price", () => {
+  it("sells at the sheet price and deducts the commission once from cost", () => {
+    expect(contractPrice(rate, [])).toEqual({ profit: 1725, cost: 9775, internal: 11500, corporate: 11500 });
+    expect(contractPrice({ ...rate, amount: 19000 }, []))
+      .toEqual({ profit: 2850, cost: 16150, internal: 19000, corporate: 19000 });
   });
 
-  it("deducts supplier commission once and separates the two channels", () => {
-    expect(simulateRate(rate, { cost: "net", internal: "10", corporate: "5" }, []))
-      .toEqual({ cost: 9775, internal: 10752.5, corporate: 10263.75, review: false });
+  it("distinguishes a zero commission from an unknown commission", () => {
+    expect(contractPrice({ ...rate, commission: 0 }, [])?.cost).toBe(11500);
+    expect(contractPrice({ ...rate, commission: null }, [])).toBeNull();
+    expect(contractPrice({ ...rate, commission: 101 }, [])).toBeNull();
   });
 
-  it("blocks an ambiguous commission only within the affected scope", () => {
+  it("blocks only the affected room when a commission is ambiguous", () => {
     const rules = [{ page: 2, text: "Exception", hotel: rate.hotel, room: rate.room,
       status: "review" as const, kind: "commission" as const }];
-    const pricing = { cost: "net" as const, internal: "10", corporate: "5" };
-    expect(simulateRate(rate, pricing, rules).cost).toBeNull();
-    expect(simulateRate({ ...rate, room: "STD SV" }, pricing, rules).cost).toBe(9775);
-    expect(simulateRate({ ...rate, commission: null }, pricing, []).review).toBe(true);
+    expect(contractPrice(rate, rules)).toBeNull();
+    expect(contractPrice({ ...rate, room: "STD SV" }, rules)?.cost).toBe(9775);
+  });
+
+  it("keeps the final price balanced to the nearest piastre", () => {
+    expect(contractPrice({ ...rate, amount: 100.05 }, []))
+      .toEqual({ profit: 15.01, cost: 85.04, internal: 100.05, corporate: 100.05 });
   });
 });

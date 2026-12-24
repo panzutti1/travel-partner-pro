@@ -82,7 +82,8 @@ export async function readContract(bytes: Uint8Array) {
     }
     snapshot = parsePickalbatros(pages);
   } finally {
-    await pdf.destroy();
+    if (typeof pdf.destroy === "function") await pdf.destroy();
+    else await pdf.cleanup();
   }
   return snapshot;
 }

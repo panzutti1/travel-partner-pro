@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { stayRatesQuery, type SeasonRow } from "@/features/operations/api";
 import { MEAL_PLANS } from "@/features/operations/model";
 import { corpHotelQuery, corpSearchQuery } from "./api";
+import { AttachContractRoom } from "./AttachContractRoom";
 import { money, type Period } from "./model";
 import type { Contract, Rate } from "../../../supabase/functions/_shared/pickalbatros";
 
@@ -322,6 +323,13 @@ function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSav
               {rooms.map((r) => <option key={r.room_type_id} value={r.room_type_id}>{r.room_types?.code} · {r.room_types?.name_ar} ({r.room_types?.base_occupancy})</option>)}
             </select>
           </label>
+          <AttachContractRoom
+            hotelId={id}
+            sourceRoom={room}
+            linkedIds={rooms.map((r) => r.room_type_id)}
+            disabled={busy || loading}
+            onSelect={setInternalId}
+          />
           <label>نظام الإقامة الداخلي
             <select className={selectClass + " ms-1"} value={internalMeal} onChange={(e) => setInternalMeal(e.target.value)}>
               {Object.entries(MEAL_PLANS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

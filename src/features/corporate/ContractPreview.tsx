@@ -11,6 +11,7 @@ import { stayRatesQuery, type SeasonRow } from "@/features/operations/api";
 import { MEAL_PLANS } from "@/features/operations/model";
 import { corpHotelQuery, corpSearchQuery } from "./api";
 import { AttachContractRoom } from "./AttachContractRoom";
+import { simulateRate, type Pricing } from "./contractPricing";
 import { money, type Period } from "./model";
 import type { Contract, Rate } from "../../../supabase/functions/_shared/pickalbatros";
 
@@ -42,6 +43,7 @@ export function ContractPreviewButton() {
 }
 
 function ContractPreview() {
+  const [pricing, setPricing] = useState<Pricing>({ cost: "", internal: "", corporate: "" });
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
@@ -68,6 +70,7 @@ function ContractPreview() {
   });
   const view = (result: Batch) => {
     setBatch(result);
+    setPricing({ cost: "", internal: "", corporate: "" });
     setHotel(result.snapshot.hotels[0] ?? "");
   };
   const run = async (kind: "file" | "drive" | "history", historyId?: string) => {
@@ -152,6 +155,28 @@ function ContractPreview() {
             <span>{rates.length - matched} محتاج مطابقة</span>
             <span>{batch.snapshot.issues.length + batch.snapshot.rules.filter((r) => r.status === "review").length} بند للمراجعة</span>
           </div>
+          <fieldset className="grid gap-2 rounded-lg border p-3 text-sm md:grid-cols-3">
+            <legend className="px-1 font-semibold">تجربة التسعير للمعاينة فقط</legend>
+            <label>حساب تكلفة الإقامة
+              <select className={selectClass + " mt-1 block w-full"} value={pricing.cost}
+                onChange={(e) => setPricing({ ...pricing, cost: e.target.value as Pricing["cost"] })}>
+                <option value="">اختار طريقة الحساب</option>
+                <option value="gross">سعر العقد بالكامل</option>
+                <option value="net">سعر العقد بعد خصم عمولة الفندق</option>
+              </select>
+            </label>
+            <label>نسبة الإضافة على التكلفة للبيع الداخلي %
+              <Input type="number" min={0} step="0.01" dir="ltr" value={pricing.internal}
+                onChange={(e) => setPricing({ ...pricing, internal: e.target.value })} />
+            </label>
+            <label>نسبة الإضافة على التكلفة لـ B2B %
+              <Input type="number" min={0} step="0.01" dir="ltr" value={pricing.corporate}
+                onChange={(e) => setPricing({ ...pricing, corporate: e.target.value })} />
+            </label>
+            <p className="text-xs text-muted-foreground md:col-span-3">
+              الحساب على سعر الدبل أو الوحدة في العقد فقط. اكتب صفر لو مفيش إضافة. القيم مؤقتة ومش بتتحفظ.
+            </p>
+          </fieldset>
           {mapping.isError ? <Button variant="outline" onClick={() => void mapping.refetch()}>أعد تحميل المطابقات</Button>
             : <label className="block text-sm">
               الفندق في العقد
@@ -160,7 +185,7 @@ function ContractPreview() {
               </select>
             </label>}
           {!mapping.isError && hotel && (
-            <HotelPreview key={batch.id + hotel} batch={batch} hotel={hotel} mappings={mappings} />
+            <HotelPreview key={batch.id + hotel} batch={batch} hotel={hotel} mappings={mappings} pricing={pricing} />
           )}
           {!!batch.snapshot.issues.length && (
             <details className="rounded-lg border p-3 text-sm">
@@ -196,7 +221,7 @@ function Rules({ rules }: { rules: Contract["rules"] }) {
   );
 }
 
-function HotelPreview({ batch, hotel, mappings }: { batch: Batch; hotel: string; mappings: Mapping[] }) {
+function HotelPreview({ batch, hotel, mappings, pricing }: { batch: Batch; hotel: string; mappings: Mapping[]; pricing: Pricing }) {
   const qc = useQueryClient();
   const [term, setTerm] = useState("");
   const [chosen, setChosen] = useState("");
@@ -262,7 +287,7 @@ function HotelPreview({ batch, hotel, mappings }: { batch: Batch; hotel: string;
       {[...new Set(rates.map((r) => r.room))].map((room) => (
         <RoomPreview key={id + room} room={room} id={id} busy={busy}
           mapping={mappings.find((m) => m.source_hotel === hotel && m.source_room === room && m.accommodation_id === id)}
-          rates={rates.filter((r) => r.room === room)}
+          rates={rates.filter((r) => r.room === room)} pricing={pricing} rules={batch.snapshot.rules}
           rooms={rooms.data ?? []} periods={detail.data?.periods ?? []} internal={internal.data ?? []}
           loading={!!id && (detail.isPending || internal.isPending || rooms.isPending)}
           onSave={(patch) => void save({ ...patch, source_room: room, accommodation_id: id })} />
@@ -288,7 +313,8 @@ function currentInternal(rate: Rate, mapping: Mapping, seasons: SeasonRow[], kin
   });
 }
 
-function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSave, busy, loading }: {
+function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSave, busy, loading, pricing, rules }: {
+  pricing: Pricing; rules: Contract["rules"];
   id: string; room: string; mapping: Mapping | undefined; rates: Rate[]; rooms: InternalRoom[];
   periods: Period[]; internal: SeasonRow[]; busy: boolean; loading: boolean;
   onSave: (patch: Omit<Mapping, "source_hotel" | "source_room" | "accommodation_id">) => void;
@@ -351,10 +377,12 @@ function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSav
       <div className="mt-2 overflow-x-auto">
         <table className="min-w-[900px] border-collapse text-start text-xs">
           <thead className="bg-muted">
-            <tr>{["الفترة والمصدر", "سعر العقد", "العمولة", "التكلفة الحالية", "البيع الحالي", "B2B الحالي", "المقترح للقنوات الثلاث"].map((h) =>
+            <tr>{["الفترة والمصدر", "سعر العقد", "العمولة", "التكلفة الحالية", "البيع الحالي", "B2B الحالي", "تكلفة تجريبية", "بيع داخلي تجريبي", "B2B تجريبي"].map((h) =>
               <th scope="col" className="p-2 text-start" key={h}>{h}</th>)}</tr>
           </thead>
-          <tbody>{rates.map((r, i) => (
+          <tbody>{rates.map((r, i) => {
+            const quote = simulateRate(r, pricing, rules);
+            return (
             <tr key={i} className="border-b align-top">
               <td className="p-2"><bdi>{r.from} → {r.to}</bdi>
                 <details><summary>صفحة {r.page} · {r.status === "explicit" ? "مذكور صراحة" : "محتاج مراجعة"}</summary>
@@ -366,9 +394,15 @@ function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSav
               <td className="p-2">{current(r, "cost")}</td>
               <td className="p-2">{current(r, "sell")}</td>
               <td className="p-2">{current(r, "corporate")}</td>
-              <td className="p-2">{pendingRule}</td>
+              {[quote.cost, quote.internal, quote.corporate].map((value, index) => (
+                <td key={index} className="p-2 tabular-nums">
+                  {value != null ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+                    : quote.review ? "محتاج مراجعة" : pendingRule}
+                </td>
+              ))}
             </tr>
-          ))}</tbody>
+            );
+          })}</tbody>
         </table>
       </div>
     </details>

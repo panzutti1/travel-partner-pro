@@ -665,6 +665,7 @@ const GROUP_LABELS: Record<string, string> = {
   "liability:customers": "أرصدة عملاء لدى الشركة",
   "liability:suppliers": "مستحقات للموردين",
   "liability:staff": "المرتبات والضرائب",
+  "liability:partner": "قرض من الشريك",
 };
 const groupLabel = (r: Item) => GROUP_LABELS[`${r.side}:${r.group}`] ?? "";
 

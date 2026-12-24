@@ -20,6 +20,8 @@ export type PositionLiabilities = {
   salaries: number;
   taxes: number;
   custody: number;
+  /** what the company owes the partner (عاطف); absent before migration company_position_partner_loan */
+  partner_loan?: number;
 };
 export type PositionNow = {
   day: string;

@@ -1282,7 +1282,9 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
     moneyList(Object.entries(m).map(([currency, v]) => ({ currency, v })));
   const futureHint = Object.keys(after.future).length
     ? `حجوزات جاية لسه ما اتسكنتش (${after.refs.join("، ")}): ${listOf(after.future)} — مش محسوبة لحد التسكين` +
-      (Object.keys(after.ahead).length ? ` · دفعنا مقدم عليها ${listOf(after.ahead)}` : "")
+      (Object.keys(standing.advance).length
+        ? ` · دفعنا مقدم عليها ${listOf(standing.advance)}`
+        : "")
     : "";
   const owedText =
     !p.bookings.length && !opening.length
@@ -1303,9 +1305,9 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   // opens in the middle of the page. Every number below is one the page already had — nothing recomputed.
   const listOrDash = (m: Record<string, number>) => (Object.keys(m).length ? listOf(m) : "—");
   const pendingMoney = Boolean(p.bookings.length && groupSettlements.isPending);
-  const netWeOwe = Object.values(after.now).some((v) => v > 0.005);
+  const netWeOwe = Object.values(standing.net).some((v) => v < -0.005);
   const theyOweParts = [
-    Object.keys(parts.balance).length ? `رصيدنا المتاح عنده ${listOf(parts.balance)}` : "",
+    Object.keys(parts.balance).length ? `منها رصيدنا المتاح عنده ${listOf(parts.balance)}` : "",
     Object.keys(parts.overpaid).length ? `دفعنا زيادة على حجوزات ${listOf(parts.overpaid)}` : "",
     Object.keys(parts.asCustomer).length ? `عليه لينا كعميل ${listOf(parts.asCustomer)}` : "",
   ].filter(Boolean);
@@ -1316,7 +1318,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   );
   // «إجمالي الرصيد»: what went in only, signed — minus = we owe him, plus = he owes us (owner 2026-12-07)
   const balanceText =
-    !p.bookings.length && !opening.length
+    !p.bookings.length && !opening.length && !Object.keys(after.ahead).length
       ? "—"
       : pendingMoney
         ? "جار الحساب…"
@@ -1336,13 +1338,13 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   const hasFuture = Object.keys(after.future).length > 0;
   const afterAll = (signed: boolean) =>
     moneyList(
-      Object.entries(standing.owed).map(([currency, v]) => ({
+      Object.entries(signed ? standing.total : standing.owed).map(([currency, v]) => ({
         currency,
-        v: Math.round((signed ? -v : Math.max(0, v)) * 100) / 100,
+        v: signed ? v : Math.round(Math.max(0, v) * 100) / 100,
       })),
     );
   const futureBalance = hasFuture
-    ? `(بعد الحجوزات المستقبلية: \u2066${afterAll(true)}\u2069${Object.values(standing.owed).some((v) => v > 0.005) ? " علينا" : ""})`
+    ? `(بعد الحجوزات المستقبلية: \u2066${afterAll(true)}\u2069${Object.values(standing.total).some((v) => v < -0.005) ? " علينا" : ""})`
     : undefined;
   const futureOwed = hasFuture ? `(بعد الحجوزات المستقبلية: ${afterAll(false)})` : undefined;
   // «من / إلى» (owner 2026-12-08): the bookings of the period by their first day; the cards stay as of today
@@ -1607,8 +1609,8 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
             value={<span dir="ltr">{balanceText}</span>}
             hint={
               netWeOwe
-                ? "بالسالب = علينا للمورد · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله"
-                : "بالموجب = لينا عنده · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله"
+                ? "بالسالب = علينا للمورد · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله ورصيدنا عنده"
+                : "بالموجب = لينا عنده · رصيدنا عنده وكل اللي اتدفعله بعد الحجوزات اللي اتسكنت"
             }
             future={futureBalance}
             tone={netWeOwe ? "bad" : undefined}
@@ -1619,7 +1621,9 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
             value={listOrDash(after.ahead)}
             hint={
               [
-                Object.keys(after.ahead).length ? "دفعنا مقدم على حجوزات لسه ما اتسكنتش" : "",
+                Object.keys(standing.advance).length
+                  ? `دفعنا مقدم أو زيادة على حجوزات ${listOf(standing.advance)}`
+                  : "",
                 ...theyOweParts,
               ]
                 .filter(Boolean)

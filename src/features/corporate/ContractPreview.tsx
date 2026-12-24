@@ -11,6 +11,7 @@ import { stayRatesQuery, type SeasonRow } from "@/features/operations/api";
 import { MEAL_PLANS } from "@/features/operations/model";
 import { corpHotelQuery, corpSearchQuery } from "./api";
 import { AttachContractRoom } from "./AttachContractRoom";
+import { contractPrice } from "./contractPricing";
 import { money, type Period } from "./model";
 import type { Contract, Rate } from "../../../supabase/functions/_shared/pickalbatros";
 
@@ -21,7 +22,7 @@ type Mapping = {
 };
 type InternalRoom = { room_type_id: string; room_types: { code: string; name_ar: string; base_occupancy: number } | null };
 const intake = supabase as unknown as SupabaseClient;
-const pendingRule = "قاعدة التسعير مطلوبة";
+const priceText = (amount: number) => amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const selectClass = "h-9 min-w-0 rounded-md border bg-background px-2 text-sm";
 
 export function ContractPreviewButton() {
@@ -152,6 +153,10 @@ function ContractPreview() {
             <span>{rates.length - matched} محتاج مطابقة</span>
             <span>{batch.snapshot.issues.length + batch.snapshot.rules.filter((r) => r.status === "review").length} بند للمراجعة</span>
           </div>
+          <p className="text-sm text-muted-foreground">
+            سعر البيع الداخلي وB2B هو سعر العقد. العمولة ربح الشركة، والتكلفة بعد خصمها.
+            الأرقام للإقامة فقط، من غير رسوم العشاء أو الإضافات.
+          </p>
           {mapping.isError ? <Button variant="outline" onClick={() => void mapping.refetch()}>أعد تحميل المطابقات</Button>
             : <label className="block text-sm">
               الفندق في العقد
@@ -262,7 +267,7 @@ function HotelPreview({ batch, hotel, mappings }: { batch: Batch; hotel: string;
       {[...new Set(rates.map((r) => r.room))].map((room) => (
         <RoomPreview key={id + room} room={room} id={id} busy={busy}
           mapping={mappings.find((m) => m.source_hotel === hotel && m.source_room === room && m.accommodation_id === id)}
-          rates={rates.filter((r) => r.room === room)}
+          rates={rates.filter((r) => r.room === room)} rules={batch.snapshot.rules}
           rooms={rooms.data ?? []} periods={detail.data?.periods ?? []} internal={internal.data ?? []}
           loading={!!id && (detail.isPending || internal.isPending || rooms.isPending)}
           onSave={(patch) => void save({ ...patch, source_room: room, accommodation_id: id })} />
@@ -288,7 +293,8 @@ function currentInternal(rate: Rate, mapping: Mapping, seasons: SeasonRow[], kin
   });
 }
 
-function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSave, busy, loading }: {
+function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSave, busy, loading, rules }: {
+  rules: Contract["rules"];
   id: string; room: string; mapping: Mapping | undefined; rates: Rate[]; rooms: InternalRoom[];
   periods: Period[]; internal: SeasonRow[]; busy: boolean; loading: boolean;
   onSave: (patch: Omit<Mapping, "source_hotel" | "source_room" | "accommodation_id">) => void;
@@ -351,24 +357,33 @@ function RoomPreview({ id, room, mapping, rates, rooms, periods, internal, onSav
       <div className="mt-2 overflow-x-auto">
         <table className="min-w-[900px] border-collapse text-start text-xs">
           <thead className="bg-muted">
-            <tr>{["الفترة والمصدر", "سعر العقد", "العمولة", "التكلفة الحالية", "البيع الحالي", "B2B الحالي", "المقترح للقنوات الثلاث"].map((h) =>
+            <tr>{["الفترة والمصدر", "سعر العقد", "العمولة", "التكلفة الحالية", "البيع الحالي", "B2B الحالي", "ربح العمولة", "التكلفة المقترحة", "البيع الداخلي المقترح", "B2B المقترح"].map((h) =>
               <th scope="col" className="p-2 text-start" key={h}>{h}</th>)}</tr>
           </thead>
-          <tbody>{rates.map((r, i) => (
+          <tbody>{rates.map((r, i) => {
+            const quote = contractPrice(r, rules);
+            return (
             <tr key={i} className="border-b align-top">
               <td className="p-2"><bdi>{r.from} → {r.to}</bdi>
                 <details><summary>صفحة {r.page} · {r.status === "explicit" ? "مذكور صراحة" : "محتاج مراجعة"}</summary>
                   <div dir="auto">{r.source}</div><div dir="auto">{r.meal ?? "نظام الإقامة يحتاج مراجعة"} · {r.unit}</div>
                 </details>
               </td>
-              <td className="p-2"><bdi>{money(r.amount)} {r.currency}</bdi></td>
+              <td className="p-2"><bdi>{priceText(r.amount)} {r.currency}</bdi></td>
               <td className="p-2">{r.commission == null ? "مراجعة" : r.commission + "%"}</td>
               <td className="p-2">{current(r, "cost")}</td>
               <td className="p-2">{current(r, "sell")}</td>
               <td className="p-2">{current(r, "corporate")}</td>
-              <td className="p-2">{pendingRule}</td>
+              {quote ? (
+                [quote.profit, quote.cost, quote.internal, quote.corporate].map((value, index) => (
+                  <td key={index} className="p-2 tabular-nums">{priceText(value)}</td>
+                ))
+              ) : (
+                <td colSpan={4} className="p-2">محتاج مراجعة</td>
+              )}
             </tr>
-          ))}</tbody>
+            );
+          })}</tbody>
         </table>
       </div>
     </details>

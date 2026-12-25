@@ -8,7 +8,7 @@ import type { ExternalHotelLine } from "@/features/new-booking/model";
 const amend = vi.hoisted(() =>
   vi.fn(async (_id: string, _line: Record<string, unknown>, _reason: string) => ({
     changed: true,
-    stage,
+    stage: "checked_in",
   })),
 );
 vi.mock("@/features/new-booking/api", async (original) => ({

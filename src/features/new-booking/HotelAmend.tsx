@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
-import { addDays, dateAr, formatMoney, todayIso } from "@/features/operations/model";
+import { addDays, dateAr, formatMoney, nights, todayIso } from "@/features/operations/model";
 import {
   catalogQuery,
   detailQuery,
@@ -82,6 +82,14 @@ export const hotelTitle = (d: BookingDetail) =>
 /** before check-in, or checked in and still running («قيد التنفيذ», owner 2026-11-28) */
 export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service" | "check_out">) =>
   stillEditable(d) && (d.kind === "hotel" || d.service?.kind === "hotel");
+
+// Shortening a running stay releases the excess payments into the parties' balances.
+function keepsCredit(d: BookingDetail, original: Line, edited: Line) {
+  const count = nights(edited.checkIn, edited.checkOut);
+  return (
+    d.stage === "checked_in" && count > 0 && count < nights(original.checkIn, original.checkOut)
+  );
+}
 
 /** Loads the booking, then opens the editor (for places that only know the id, like the manifest). */
 export function HotelAmendById({
@@ -222,8 +230,9 @@ function Editor({
   const renamed = line.type === "external_hotel" && extNamesSig(line) !== start.names;
   const shapeTouched = addonsTouched || payloadSig(line, pax, false) !== start.sig;
   const dirty = switching || shapeTouched || renamed;
-  // the amendment leaves the customer overpaid: the money goes back through a refund request
-  const refunding = !switching && dirty && ((left !== null && left < -0.005) || forceRefund);
+  const credit = keepsCredit(d, start.line, line);
+  const refunding =
+    !switching && dirty && !credit && ((left !== null && left < -0.005) || forceRefund);
   const customer = {
     mode: "existing" as const,
     id: d.customer.id,
@@ -683,16 +692,17 @@ function GroupEditor({
   const after = afterParts.every((t) => t.amount !== null && t.currency === first.currency)
     ? afterParts.reduce((s, t) => s + (t.amount ?? 0), 0)
     : null;
-  // what the touched periods give back to the customer (paid above the period's new price)
-  const giveBack = lines.reduce((sum, l, i) => {
+  // A shared refund account applies only to periods that require a payout request.
+  const credit = lines.map((l, i) => keepsCredit(members[i]!, starts[i]!.line, l));
+  const excess = lines.map((l, i) => {
     const m = members[i]!;
-    if (!touched[i]) return sum;
-    const t = lineTotal(l, paxOf(l));
-    return t.amount === null || t.currency !== m.currency
-      ? sum
-      : sum + Math.max(0, m.paid - t.amount);
-  }, 0);
-  const refunding = touched.some(Boolean) && (giveBack > 0.005 || forceRefund);
+    const t = afterParts[i]!;
+    if (!touched[i]) return 0;
+    return t.amount === null || t.currency !== m.currency ? 0 : Math.max(0, m.paid - t.amount);
+  });
+  const giveBack = excess.reduce((sum, amount, i) => sum + (credit[i] ? 0 : amount), 0);
+  const refunding =
+    touched.some((changed, i) => changed && !credit[i]) && (giveBack > 0.005 || forceRefund);
   const [serverBelow, setServerBelow] = useState<{ sig: string; msg: string } | null>(null);
   const sigNow = JSON.stringify(
     lines.map((l) => [payloadSig(l, paxOf(l), false), l.addons ?? null]),
@@ -744,7 +754,7 @@ function GroupEditor({
                 members[i]!.reservation_id,
                 {
                   ...amendPayload(l, paxOf(l), addonsTouched),
-                  ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  ...(refunding && !credit[i] ? { refund: refundPayload(refund) } : {}),
                   ...(below.length > 0 ? { below_reason: belowWhy } : {}),
                 },
                 why,
@@ -753,7 +763,7 @@ function GroupEditor({
                 members[i]!.reservation_id,
                 {
                   ...amendExternalPayload(l, addonsTouched),
-                  ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  ...(refunding && !credit[i] ? { refund: refundPayload(refund) } : {}),
                   ...(below.length > 0 ? { below_reason: belowWhy } : {}),
                 },
                 why,
@@ -956,6 +966,13 @@ function GroupEditor({
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               الفترة المتأكدة اللي تتعدّل بيرجع حجزها «مستني المورد» لحد ما الفندق يأكد التعديل.
             </p>
+          )}
+          {excess.map((amount, i) =>
+            credit[i] && amount > 0.005 ? (
+              <p key={members[i]!.reservation_id} className="text-sm text-good">
+                الفترة {i + 1} · {formatMoney(amount, members[i]!.currency)} هترجع لرصيد العميل
+              </p>
+            ) : null,
           )}
           {refunding && (
             <RefundPanel

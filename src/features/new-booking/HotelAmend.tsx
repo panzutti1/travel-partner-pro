@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
-import { addDays, dateAr, formatMoney, nights, todayIso } from "@/features/operations/model";
+import { addDays, dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import {
   catalogQuery,
   detailQuery,
@@ -40,13 +40,6 @@ import { HotelLineCard, nextPeriod } from "./HotelLineCard";
 import { REST_WAYS } from "./payment";
 import { BelowPriceBox } from "./BelowPriceBox";
 import { marginsQuery } from "@/features/margins/api";
-import {
-  RefundPanel,
-  emptyRefund,
-  refundPayload,
-  refundProblem,
-  type RefundInput,
-} from "./RefundPanel";
 import {
   addonsFromPayload,
   amendExternalPayload,
@@ -82,14 +75,6 @@ export const hotelTitle = (d: BookingDetail) =>
 /** before check-in, or checked in and still running («قيد التنفيذ», owner 2026-11-28) */
 export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service" | "check_out">) =>
   stillEditable(d) && (d.kind === "hotel" || d.service?.kind === "hotel");
-
-// Shortening a running stay releases the excess payments into the parties' balances.
-function keepsCredit(d: BookingDetail, original: Line, edited: Line) {
-  const count = nights(edited.checkIn, edited.checkOut);
-  return (
-    d.stage === "checked_in" && count > 0 && count < nights(original.checkIn, original.checkOut)
-  );
-}
 
 /** Loads the booking, then opens the editor (for places that only know the id, like the manifest). */
 export function HotelAmendById({
@@ -212,8 +197,6 @@ function Editor({
   const [reason, setReason] = useState("");
   const [belowReason, setBelowReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
-  const [forceRefund, setForceRefund] = useState(false);
   const margins = useMargins();
 
   const switching = isSwitch(d, line);
@@ -230,9 +213,6 @@ function Editor({
   const renamed = line.type === "external_hotel" && extNamesSig(line) !== start.names;
   const shapeTouched = addonsTouched || payloadSig(line, pax, false) !== start.sig;
   const dirty = switching || shapeTouched || renamed;
-  const credit = keepsCredit(d, start.line, line);
-  const refunding =
-    !switching && dirty && !credit && ((left !== null && left < -0.005) || forceRefund);
   const customer = {
     mode: "existing" as const,
     id: d.customer.id,
@@ -256,8 +236,6 @@ function Editor({
       ? "الحجز محتاج غرفة واحدة على الأقل — لإلغاء الفندق استخدم «إلغاء الحجز»"
       : null) ??
     (needReason && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
-    (refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
-    (refunding ? refundProblem(refund) : null) ??
     (payDate && payDate < todayIso() ? "ميعاد سداد الباقي لازم يكون النهارده أو بعده" : null);
 
   async function save(): Promise<boolean> {
@@ -294,7 +272,6 @@ function Editor({
                 d.reservation_id,
                 {
                   ...amendPayload(line, pax, addonsTouched),
-                  ...(refunding ? { refund: refundPayload(refund) } : {}),
                   ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
                 },
                 reason.trim(),
@@ -304,7 +281,6 @@ function Editor({
                   d.reservation_id,
                   {
                     ...amendExternalPayload(line, addonsTouched),
-                    ...(refunding ? { refund: refundPayload(refund) } : {}),
                     ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
                   },
                   reason.trim(),
@@ -348,7 +324,6 @@ function Editor({
       return true;
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
-      if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
       if (m.includes("محتاج موافقة المدير العام")) {
         setServerBelow({ sig: sigNow, msg: belowWords(m) });
         toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
@@ -468,15 +443,6 @@ function Editor({
           </p>
         )
       )}
-      {refunding && (
-        <RefundPanel
-          customerId={d.customer.id}
-          amount={left !== null && left < 0 ? -left : null}
-          currency={d.currency}
-          value={refund}
-          onChange={setRefund}
-        />
-      )}
       {below.length > 0 && !switching && (
         <BelowPriceBox
           issues={below}
@@ -489,7 +455,7 @@ function Editor({
       )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[220px] flex-1 text-sm">
-          سبب التعديل {needReason || refunding ? "" : "(اختياري)"}
+          سبب التعديل {needReason ? "" : "(اختياري)"}
           <Input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -499,7 +465,7 @@ function Editor({
         {!inPage && (
           <Button onClick={() => void save()} disabled={busy}>
             {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-            {switching ? "غيّر الفندق" : refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
+            {switching ? "غيّر الفندق" : "احفظ التعديل"}
           </Button>
         )}
         <Button
@@ -652,8 +618,6 @@ function GroupEditor({
   const [reason, setReason] = useState("");
   const [belowReason, setBelowReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
-  const [forceRefund, setForceRefund] = useState(false);
   const margins = useMargins();
   // the quick panel asks ONE reason for every change when «حفظ التعديلات» is pressed (owner 2026-12-06)
   const shared = useSharedReason();
@@ -692,17 +656,12 @@ function GroupEditor({
   const after = afterParts.every((t) => t.amount !== null && t.currency === first.currency)
     ? afterParts.reduce((s, t) => s + (t.amount ?? 0), 0)
     : null;
-  // A shared refund account applies only to periods that require a payout request.
-  const credit = lines.map((l, i) => keepsCredit(members[i]!, starts[i]!.line, l));
   const excess = lines.map((l, i) => {
     const m = members[i]!;
     const t = afterParts[i]!;
     if (!touched[i]) return 0;
     return t.amount === null || t.currency !== m.currency ? 0 : Math.max(0, m.paid - t.amount);
   });
-  const giveBack = excess.reduce((sum, amount, i) => sum + (credit[i] ? 0 : amount), 0);
-  const refunding =
-    touched.some((changed, i) => changed && !credit[i]) && (giveBack > 0.005 || forceRefund);
   const [serverBelow, setServerBelow] = useState<{ sig: string; msg: string } | null>(null);
   const sigNow = JSON.stringify(
     lines.map((l) => [payloadSig(l, paxOf(l), false), l.addons ?? null]),
@@ -725,9 +684,7 @@ function GroupEditor({
     (lines.some((l) => qtyList(l).every((q) => q === 0))
       ? "كل فترة محتاجة غرفة واحدة على الأقل — لإلغاء فترة استخدم «إلغاء الحجز» عليها"
       : null) ??
-    (!shared && needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
-    (!shared && refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
-    (refunding ? refundProblem(refund) : null);
+    (!shared && needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null);
 
   async function save(): Promise<boolean> {
     if (problem) {
@@ -736,7 +693,7 @@ function GroupEditor({
     }
     const why = reason.trim() || shared?.() || "";
     const belowWhy = belowReason.trim() || shared?.() || "";
-    if ((needReason || refunding || below.length > 0) && why.length < 3) {
+    if ((needReason || below.length > 0) && why.length < 3) {
       toast.error("اكتب سبب التعديل");
       return false;
     }
@@ -754,7 +711,6 @@ function GroupEditor({
                 members[i]!.reservation_id,
                 {
                   ...amendPayload(l, paxOf(l), addonsTouched),
-                  ...(refunding && !credit[i] ? { refund: refundPayload(refund) } : {}),
                   ...(below.length > 0 ? { below_reason: belowWhy } : {}),
                 },
                 why,
@@ -763,7 +719,6 @@ function GroupEditor({
                 members[i]!.reservation_id,
                 {
                   ...amendExternalPayload(l, addonsTouched),
-                  ...(refunding && !credit[i] ? { refund: refundPayload(refund) } : {}),
                   ...(below.length > 0 ? { below_reason: belowWhy } : {}),
                 },
                 why,
@@ -825,7 +780,6 @@ function GroupEditor({
       return true;
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
-      if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
       if (m.includes("محتاج موافقة المدير العام")) {
         setServerBelow({ sig: sigNow, msg: belowWords(m) });
         toast.warning(
@@ -849,21 +803,7 @@ function GroupEditor({
       dirty: inline && dirty,
       problem: dirty ? problem : null,
       save,
-      // the panel's one reason box asks the refund account too (owner 2026-12-06)
-      ...(shared && refunding
-        ? {
-            extra: () => (
-              <RefundPanel
-                customerId={first.customer.id}
-                amount={giveBack > 0.005 ? giveBack : null}
-                currency={first.currency}
-                value={refund}
-                onChange={setRefund}
-              />
-            ),
-          }
-        : {}),
-      sig: JSON.stringify([refunding, refund, giveBack]),
+      sig: JSON.stringify(excess),
     },
     inPage,
   );
@@ -968,20 +908,11 @@ function GroupEditor({
             </p>
           )}
           {excess.map((amount, i) =>
-            credit[i] && amount > 0.005 ? (
+            amount > 0.005 ? (
               <p key={members[i]!.reservation_id} className="text-sm text-good">
                 الفترة {i + 1} · {formatMoney(amount, members[i]!.currency)} هترجع لرصيد العميل
               </p>
             ) : null,
-          )}
-          {refunding && (
-            <RefundPanel
-              customerId={first.customer.id}
-              amount={giveBack > 0.005 ? giveBack : null}
-              currency={first.currency}
-              value={refund}
-              onChange={setRefund}
-            />
           )}
           {below.length > 0 && (
             <BelowPriceBox
@@ -995,7 +926,7 @@ function GroupEditor({
           )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[220px] flex-1 text-sm">
-              سبب التعديل {needReason || refunding ? "" : "(اختياري)"}
+              سبب التعديل {needReason ? "" : "(اختياري)"}
               <Input
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -1010,7 +941,7 @@ function GroupEditor({
                   ) : (
                     <Save className="size-4" />
                   )}
-                  {refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
+                  احفظ التعديل
                 </Button>
                 <Button variant="outline" onClick={onClose} disabled={busy}>
                   <X className="size-4" /> الغي

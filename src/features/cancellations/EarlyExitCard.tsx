@@ -1,5 +1,5 @@
 // The general manager's side of «خروج مبكر»: he may change the two fees, then approve (executes at once on the
-// same booking; a refund transfer request opens by itself when the customer is owed) or reject with a reason.
+// same booking; the excess stays on the customer account) or reject with a reason.
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,7 +61,8 @@ export function EarlyExitCard({ c, onDone }: { c: EarlyExitRequest; onDone?: () 
       <p className="tabular-nums">
         اتسكن {c.nights_used} ليلة، واتخصم {c.nights_cut} ({dateAr(c.new_out)} ← {dateAr(c.old_out)}
         ) بسعر {formatMoney(c.cut_sell, c.currency)}. العميل دفع {formatMoney(c.paid, c.currency)}.
-        {c.refund_amount > 0 && ` راجع للعميل حوالي ${formatMoney(c.refund_amount, c.currency)}.`}
+        {c.refund_amount > 0 &&
+          ` هيرجع لرصيد العميل حوالي ${formatMoney(c.refund_amount, c.currency)}.`}
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block space-y-1 font-medium">

@@ -8,13 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import {
-  RefundPanel,
-  emptyRefund,
-  refundPayload,
-  refundProblem,
-} from "@/features/new-booking/RefundPanel";
-import type { RefundInput } from "@/features/new-booking/RefundPanel";
-import {
   earlyExitQuote,
   manifestKeys,
   requestEarlyExit,
@@ -34,7 +27,6 @@ export function EarlyExitPanel({
   checkIn,
   checkOut,
   currency,
-  customerId,
   onDone,
 }: {
   id: string;
@@ -42,7 +34,6 @@ export function EarlyExitPanel({
   checkIn: string;
   checkOut: string;
   currency: string;
-  customerId: string;
   onDone: () => void;
 }) {
   const qc = useQueryClient();
@@ -51,7 +42,6 @@ export function EarlyExitPanel({
   const [hotelFee, setHotelFee] = useState("");
   const [custFee, setCustFee] = useState("");
   const [reason, setReason] = useState("");
-  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const [quote, setQuote] = useState<EarlyExitQuote | null>(null);
   const [qErr, setQErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,10 +75,6 @@ export function EarlyExitPanel({
     if (!quote) return setError("اختار يوم خروج صحيح");
     if (reason.trim().length < 3) return setError("اكتب سبب الخروج المبكر");
     if (cf > quote.cut_sell) return setError("غرامة العميل أكبر من سعر الليالي اللي اتخصمت");
-    if (back > 0.005) {
-      const p = refundProblem(refund);
-      if (p) return setError(p);
-    }
     setBusy(true);
     try {
       await requestEarlyExit({
@@ -99,7 +85,7 @@ export function EarlyExitPanel({
         hotelFee: Number(hotelFee) || 0,
         customerFee: cf,
         reason: reason.trim(),
-        refund: back > 0.005 ? refundPayload(refund) : null,
+        refund: null,
       });
       toast.success("اتبعت طلب الخروج المبكر للمدير العام");
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
@@ -151,14 +137,8 @@ export function EarlyExitPanel({
           <Input inputMode="decimal" value={custFee} onChange={(e) => setCustFee(e.target.value)} />
         </label>
       </div>
-      {back > 0.005 && quote && (
-        <RefundPanel
-          customerId={customerId}
-          amount={back}
-          currency={currency}
-          value={refund}
-          onChange={setRefund}
-        />
+      {back > 0.005 && (
+        <p className="text-good">{formatMoney(back, currency)} هترجع لرصيد العميل بعد الموافقة</p>
       )}
       <label className="block space-y-1 font-medium">
         السبب
@@ -169,8 +149,7 @@ export function EarlyExitPanel({
         />
       </label>
       <p className="text-xs text-muted-foreground">
-        الطلب بيروح للمدير العام، ولما يوافق بيتنفذ على نفس الحجز، ولو العميل له فلوس بيتفتح طلب
-        تحويل لوحده.
+        الطلب بيروح للمدير العام، ولما يوافق بيتنفذ على نفس الحجز.
       </p>
       {error && <p className="text-bad">{error}</p>}
       <Button onClick={() => void send()} disabled={busy}>

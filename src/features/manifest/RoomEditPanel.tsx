@@ -27,12 +27,10 @@ export function RoomEditPanel({
   checkIn,
   checkOut,
   currency,
-  customerId,
   onAmend,
   onClose,
 }: {
   id: string;
-  customerId: string;
   room: RoomArrival;
   checkIn: string;
   checkOut: string;
@@ -349,7 +347,6 @@ export function RoomEditPanel({
             checkIn={checkIn}
             checkOut={checkOut}
             currency={currency}
-            customerId={customerId}
             onDone={onClose}
           />
         )}

@@ -321,6 +321,7 @@ export function HotelLineCard({
             />
           ) : (
             <ExternalHotel
+              amending={Boolean(periodAmend?.(p.key))}
               line={p}
               pax={pax}
               onChange={(n) => onPeriodChange?.(n)}
@@ -418,6 +419,7 @@ export function HotelLineCard({
           />
         ) : (
           <ExternalHotel
+            amending={Boolean(amend)}
             line={line}
             pax={pax}
             onChange={onChange}
@@ -498,10 +500,12 @@ export function nextPeriod(
 }
 
 function Dates({
+  amending,
   checkIn,
   checkOut,
   onChange,
 }: {
+  amending: boolean;
   checkIn: string;
   checkOut: string;
   onChange: (d: { checkIn: string; checkOut: string }) => void;
@@ -516,7 +520,7 @@ function Dates({
         type="date"
         dir="ltr"
         value={checkIn}
-        min={earliestBookDate()}
+        min={amending ? undefined : earliestBookDate()}
         onChange={(e) => {
           const v = e.target.value;
           if (!v) return;
@@ -1468,7 +1472,12 @@ function ContractedHotel({
           part === "card" ? "sm:grid-cols-[1fr_6rem_1fr_1fr_1fr]" : "sm:grid-cols-[1fr_6rem_1fr]",
         )}
       >
-        <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
+        <Dates
+          amending={Boolean(amend)}
+          checkIn={line.checkIn}
+          checkOut={line.checkOut}
+          onChange={(d) => set(d)}
+        />
         {part === "card" && (
           <>
             <SelectField
@@ -2545,6 +2554,7 @@ export const emptyExternal = (
 });
 
 function ExternalHotel({
+  amending,
   line,
   pax,
   onChange,
@@ -2556,6 +2566,7 @@ function ExternalHotel({
   sheetOrder = 0,
   onMoveRoom,
 }: {
+  amending: boolean;
   line: ExternalHotelLine;
   pax: readonly Pax[];
   onChange: (l: ExternalHotelLine) => void;
@@ -2727,6 +2738,7 @@ function ExternalHotel({
     <>
       {isCard && (
         <ExternalHotelHead
+          amending={amending}
           line={line}
           set={set}
           hotels={hotels}
@@ -2749,7 +2761,12 @@ function ExternalHotel({
             onRemove={onRemovePeriod}
           />
           <div className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr]">
-            <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
+            <Dates
+              amending={amending}
+              checkIn={line.checkIn}
+              checkOut={line.checkOut}
+              onChange={(d) => set(d)}
+            />
           </div>
         </>
       )}

@@ -371,11 +371,11 @@ function Editor({
         customerId={d.customer.id}
         onChange={setLine}
         fallbackHotel={hotelFallback([d]) ?? undefined}
-        amend={
-          d.kind === "hotel"
-            ? { reservationId: d.reservation_id, hotelId: d.hotel.id, currency: d.currency }
-            : undefined
-        }
+        amend={{
+          reservationId: d.reservation_id,
+          hotelId: d.kind === "hotel" ? d.hotel.id : "",
+          currency: d.currency,
+        }}
       />
     </>
   );

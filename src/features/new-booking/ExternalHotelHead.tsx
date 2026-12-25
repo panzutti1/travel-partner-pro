@@ -210,6 +210,7 @@ export function ExternalHotelHead({
   loading,
   nights,
   weekendNights,
+  amending,
   showDates,
   canRegister,
   weekendDefault,
@@ -224,6 +225,7 @@ export function ExternalHotelHead({
   weekendNights: number;
   /** the dates live here unless the card has periods (each period has its own) */
   showDates: boolean;
+  amending: boolean;
   canRegister: boolean;
   weekendDefault: readonly number[];
 }) {
@@ -382,7 +384,7 @@ export function ExternalHotelHead({
                   className="vxh-in ltr"
                   type="date"
                   value={line.checkIn}
-                  min={earliestBookDate()}
+                  min={amending ? undefined : earliestBookDate()}
                   onChange={(e) => {
                     const v = e.target.value;
                     if (!v) return;

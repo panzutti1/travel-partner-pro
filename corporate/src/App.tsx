@@ -20,11 +20,8 @@ import {
   Waves,
   type LucideIcon,
 } from "lucide-react";
-import {
-  livePeriods,
-  type SiteCatalog,
-  type SiteHotel,
-} from "../../src/features/corporate/model";
+import type { SiteCatalog, SiteHotel } from "../../src/features/corporate/model";
+import { filteredRates } from "../../src/features/corporate/siteRates";
 import { COMPANY_LOGO, getCatalog, getHotel, photoUrl } from "./api";
 import { HotelPage } from "./HotelPage";
 import { useLang } from "./i18n";
@@ -386,12 +383,6 @@ function Hero({ cat, q, onMenu }: { cat: SiteCatalog | null; q: Query; onMenu: (
       </div>
     </header>
   );
-}
-
-function filteredRates(cat: SiteCatalog, q: Query) {
-  return cat.hotels
-    .filter((h) => (!q.d || h.destination === q.d) && (!q.h || h.slug === q.h))
-    .map((h) => ({ h, periods: livePeriods(h.periods, cat.today) }));
 }
 
 function Results({ cat, q }: { cat: SiteCatalog; q: Query }) {

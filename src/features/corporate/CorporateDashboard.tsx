@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { SITE_URL, corpDashboardQuery, photoUrl } from "./api";
 import { CorporateRateCard } from "./CorporateRateCard";
 import { ContractPreviewButton } from "./ContractPreview";
+import { HotelOrderButton } from "./HotelOrder";
 
 const fold = (s: string) =>
   s.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
@@ -73,6 +74,7 @@ export function CorporateDashboard() {
         actions={
           <>
             <ContractPreviewButton />
+            <HotelOrderButton />
             <Button variant="outline" asChild>
               <a href={SITE_URL} target="_blank" rel="noreferrer">
                 <Globe className="size-4" /> موقع الشركات

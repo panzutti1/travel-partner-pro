@@ -1,0 +1,134 @@
+# Valley X — STAGING deploy. Builds the app against the STAGING Supabase project and sends it to the staging host only.
+# Production (deploy-cpanel.yml, push to main) is not touched by this file.
+#
+# Needs, before the first run (owner):
+#   repository variables (Settings → Secrets and variables → Actions → Variables; public values, not secrets):
+#     STAGING_SUPABASE_URL, STAGING_SUPABASE_PUBLISHABLE_KEY, STAGING_SUPABASE_PROJECT_ID, STAGING_HOST
+#     (STAGING_HOST: an exact lower-case host name containing "staging", e.g. staging.alocation.com.eg — never
+#     system.alocation.com.eg or a name under it)
+#   a staging subdomain on the host with deploy/receiver-staging.php installed as _vx_deploy.php in ITS document root
+#   a GitHub environment named «staging» (Settings → Environments) with «Deployment branches» = the `staging` branch
+#   only, and the secret STAGING_DB_URL stored IN THAT ENVIRONMENT (not as a repository secret): then no other branch
+#   and no manual run from another branch can read it. The jobs below also stop unless the ref is refs/heads/staging.
+#   STAGING_DB_URL is optional (database tests are skipped without it); it must be the staging project's URL — the
+#   runner only accepts the project named by STAGING_SUPABASE_PROJECT_ID.
+name: Deploy to staging
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+permissions:
+  contents: read # id-token is granted to the deploy job only (checks and db-tests run branch code)
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Staging branch only
+        run: '[ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }'
+      - name: Ops safety scripts
+        run: bash ops/tests/test-guards.sh && bash ops/tests/test-supabase-safe.sh && bash ops/tests/test-db-runner.sh
+      - name: TypeScript (no new errors beyond ops/ci/tsc-baseline.csv)
+        run: bash ops/ci/tsc-gate.sh
+      - name: Vitest (no new failures beyond ops/ci/vitest-known-failures.txt)
+        run: bash ops/ci/vitest-gate.sh
+
+  db-tests:
+    if: github.ref == 'refs/heads/staging'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+      VX_STAGING_REF: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Staging branch only
+        run: '[ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }'
+      - uses: actions/checkout@v4
+      - name: Database regression tests on STAGING (rollback-only; refuses production)
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::warning::STAGING_DB_URL is not set — database tests skipped"; exit 0; fi
+          sudo apt-get -qq update && sudo apt-get -qq install -y postgresql-client > /dev/null
+          bash ops/ci/db-tests.sh
+
+  deploy:
+    if: github.ref == 'refs/heads/staging'
+    environment: staging
+    needs: [checks, db-tests]
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Staging values present
+        env:
+          U: ${{ vars.STAGING_SUPABASE_URL }}
+          K: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          R: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
+          H: ${{ vars.STAGING_HOST }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }
+          for v in U K R H; do [ -n "${!v}" ] || { echo "::error::staging repository variable missing"; exit 1; }; done
+          # an exact hostname: lower-case labels, no trailing dot, no port / path, contains "staging", never the production
+          # site or one of its aliases
+          printf '%s' "$H" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+            || { echo "::error::STAGING_HOST must be a plain lower-case host name (no trailing dot, port or path)"; exit 1; }
+          case "$H" in *staging*) ;; *) echo "::error::STAGING_HOST must be the staging subdomain (its name contains 'staging')"; exit 1 ;; esac
+          case "$H" in system.alocation.com.eg|*.system.alocation.com.eg|alocation.com.eg|www.alocation.com.eg)
+            echo "::error::STAGING_HOST must never be the production site"; exit 1 ;; esac
+          # the shared checker knows production's ref and key (never written in this file)
+          d=$(mktemp -d); printf '%s\n%s\n' "$U" "$R" | tr '[:upper:]' '[:lower:]' > "$d/staging-vars.txt"
+          bash ops/env/check-no-prod-ref.sh "$d" || { echo "::error::staging variables name the PRODUCTION project"; exit 1; }
+      - name: Write .env.staging.local from the staging variables
+        env:
+          U: ${{ vars.STAGING_SUPABASE_URL }}
+          K: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          R: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
+        run: |
+          umask 077
+          printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\nVITE_SUPABASE_PROJECT_ID=%s\nSUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\nSUPABASE_PROJECT_ID=%s\n' \
+            "$U" "$K" "$R" "$U" "$K" "$R" > .env.staging.local
+      - name: Build for staging (env check → build → refuse any production reference in the bundle)
+        run: bun run build:staging
+      - name: Prepare the folder
+        run: |
+          cp deploy/htaccess .output/public/.htaccess
+          mv .output/public/_shell.html .output/public/index.html
+          rm -f .output/public/_headers
+          find .output/public -name "*.map" -delete
+          printf 'User-agent: *\nDisallow: /\n' > .output/public/robots.txt
+          bash ops/env/check-no-prod-ref.sh .output/public
+          cd .output/public && zip -qr ../../site.zip . && cd ../..
+      - name: Send to the staging host (its own receiver and audience)
+        env:
+          H: ${{ vars.STAGING_HOST }}
+        run: |
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=valleyx-deploy-staging" | jq -r .value)
+          curl -sS --fail-with-body --max-time 300 -X POST \
+            -H "X-Deploy-Jwt: $TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @site.zip "https://$H/_vx_deploy.php"
+      - name: Check the staging site
+        env:
+          H: ${{ vars.STAGING_HOST }}
+        run: curl -sSf "https://$H/" | grep -qi '<html' && echo "staging is up"
